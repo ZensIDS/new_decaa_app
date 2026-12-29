@@ -1,0 +1,116 @@
+@extends('layouts.master')
+
+@section('title', 'Edit Outlet')
+
+@section('container')
+    <section class="content">
+        <div class="row">
+            <!-- left column -->
+            <div class="col-md-12">
+                <!-- general form elements -->
+                <div class="box box-primary">
+                    <div class="box-header with-border">
+                        <h3 class="box-title">Edit Outlet</h3>
+                    </div><!-- /.box-header -->
+                    <!-- form start -->
+                    <form action="{{ route('outlet.update', $outlet->id) }}" method="POST" enctype="multipart/form-data">
+                        @method('PUT')
+                        @csrf
+                        <div class="box-body">
+                            <div class="form-group">
+                                <label for="">Nama Outlet</label>
+                                <input type="text" class="form-control" name="name"
+                                    value="{{ old('name', $outlet->name) }}" placeholder="Masukkan Nama Outlet">
+                                @error('name')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+                            <div class="form-group">
+                                <label for="">Alamat</label>
+                                <input type="text" class="form-control" name="alamat"
+                                    value="{{ old('alamat', $outlet->alamat) }}" placeholder="Masukkan Alamat">
+                                @error('alamat')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+                            {{-- <div class="form-group"> --}}
+                                {{-- <label for="">NPWP</label> --}}
+                                {{-- <input type="text" class="form-control" name="npwp" --}}
+                                    {{-- value="{{ old('npwp', $outlet->npwp) }}" placeholder="Masukkan NPWP"> --}}
+                                {{-- @error('npwp') --}}
+                                    {{-- <div class="invalid-feedback text-danger"> --}}
+                                        {{-- {{ $message }} --}}
+                                    {{-- </div> --}}
+                                {{-- @enderror --}}
+                            {{-- </div> --}}
+                            {{-- <div class="form-group"> --}}
+                                {{-- <label for="">Slogan</label> --}}
+                                {{-- <input type="text" class="form-control" name="slogan" --}}
+                                    {{-- value="{{ old('slogan', $outlet->slogan) }}" placeholder="Masukkan Slogan"> --}}
+                                {{-- @error('slogan') --}}
+                                    {{-- <div class="invalid-feedback text-danger"> --}}
+                                        {{-- {{ $message }} --}}
+                                    {{-- </div> --}}
+                                {{-- @enderror --}}
+                            {{-- </div> --}}
+                            <div class="form-group">
+                                <label for="">Deskripsi</label>
+                                <input type="text" class="form-control" name="desc"
+                                    value="{{ old('desc', $outlet->desc) }}" placeholder="Masukkan Deskripsi">
+                                @error('desc')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+                            {{-- <div class="form-group"> --}}
+                                {{-- <label for="">Footer</label> --}}
+                                {{-- <input type="text" class="form-control" name="footer" --}}
+                                    {{-- value="{{ old('footer', $outlet->footer) }}" placeholder="Masukkan Footer"> --}}
+                                {{-- @error('footer') --}}
+                                    {{-- <div class="invalid-feedback text-danger"> --}}
+                                        {{-- {{ $message }} --}}
+                                    {{-- </div> --}}
+                                {{-- @enderror --}}
+                            {{-- </div> --}}
+                            <div class="form-group">
+                                <label for="">Logo</label>
+                                <img class="img-thumbnail" src="{{ asset($outlet->logo) }}" alt="" width="200px">
+                                <input type="file" class="form-control" name="logo" value="{{ old('logo') }}"
+                                    placeholder="Masukkan logo">
+                                @error('logo')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+                            <div class="form-group">
+                                <label for="">Stempel & Tanda Tangan (untuk cetak Invoice A4)</label>
+                                @if ($outlet->stempel_ttd)
+                                    <div><img class="img-thumbnail" src="{{ asset($outlet->stempel_ttd) }}" alt="" width="200px"></div>
+                                @endif
+                                <input type="file" class="form-control" name="stempel_ttd" accept="image/png,image/jpeg,image/webp">
+                                <small class="text-muted">Gambar stempel + tanda tangan outlet ini. PNG/JPG, maks 2 MB. Kosongkan jika tidak diganti.</small>
+                                @error('stempel_ttd')
+                                    <div class="invalid-feedback text-danger">
+                                        {{ $message }}
+                                    </div>
+                                @enderror
+                            </div>
+                            @include('outlets._invoice-settings', ['outlet' => $outlet])
+                        </div><!-- /.box-body -->
+
+                        <div class="box-footer">
+                            <a href="{{ route('outlet.index') }}" class="btn btn-default">Kembali</a>
+                            <button type="submit" class="btn btn-primary">Simpan</button>
+                        </div>
+                    </form>
+                </div><!-- /.box -->
+            </div>
+        </div>
+    </section>
+@endsection
