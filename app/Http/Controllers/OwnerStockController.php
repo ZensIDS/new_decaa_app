@@ -9,11 +9,9 @@ use App\Models\OutletPurchaseItem;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\Supplier;
-use App\Services\LatestHpp;
 use App\Services\OutletStockService;
 use App\Services\OwnerKartuStokBuilder;
 use App\Support\OutletAccess;
-use App\Support\Qty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -127,10 +125,6 @@ class OwnerStockController extends Controller
             });
         }
 
-        // Batch tersedia (qty > 0, belum kedaluwarsa) diprioritaskan, lalu yang paling baru dibuat.
-        $latestHppSql = '(SELECT o2.hpp FROM owner_stocks o2 WHERE o2.owner_id = os.owner_id AND o2.product_id = os.product_id AND o2.deleted_at IS NULL '
-            .'ORDER BY (o2.qty > 0 AND (o2.expired_at IS NULL OR o2.expired_at >= CURDATE())) DESC, o2.created_at DESC, o2.id DESC LIMIT 1) as hpp';
-
         $sourceDistinct = "COUNT(DISTINCT CONCAT(COALESCE(os.source_type, ''), ':', COALESCE(os.source_id, '')))";
         $expiredExpr = 'COALESCE(MIN(os.expired_at) < CURDATE(), 0)';
 
@@ -139,10 +133,7 @@ class OwnerStockController extends Controller
             ->select('os.owner_id', 'os.product_id')
             ->selectRaw('p.code as product_code, p.name as product_name, p.satuan as satuan, p.lokasi as lokasi, c.name as category_name')
             ->selectRaw('SUM(os.qty) as qty')
-            // HPP yang tampil = HPP batch TERBARU (bukan rata-rata), sama dengan LatestHpp.
-            // Nilai akhir per baris diisi dari LatestHpp setelah paging; subquery SQL di bawah hanya
-            // dipakai bila tabel diurutkan berdasarkan kolom HPP (supaya urutannya sesuai angka yang tampil).
-            ->selectRaw($orderBy === 'hpp' ? $latestHppSql : 'MAX(os.hpp) as hpp')
+            ->selectRaw('CASE WHEN SUM(os.qty) > 0 THEN SUM(os.qty * os.hpp) / SUM(os.qty) ELSE MAX(os.hpp) END as hpp')
             ->selectRaw('COUNT(*) as batch_count')
             ->selectRaw('COALESCE(SUM(m.m_in), 0) as qty_in_total')
             ->selectRaw('COALESCE(SUM(m.m_out), 0) as qty_out_total')
@@ -204,11 +195,10 @@ class OwnerStockController extends Controller
 
         $outletName = Outlet::whereKey($outletId)->value('name');
         $today = today()->toDateString();
-        $latestHpp = app(LatestHpp::class)->forProducts((int) $outletId, $rows->pluck('product_id'));
 
-        $data = $rows->map(function ($row) use ($supplierMap, $outletName, $today, $latestHpp) {
+        $data = $rows->map(function ($row) use ($supplierMap, $outletName, $today) {
             $expiredAt = $row->expired_at ? substr((string) $row->expired_at, 0, 10) : null;
-            $qty = Qty::normalize($row->qty);
+            $qty = (int) $row->qty;
             $single = (int) $row->source_count <= 1;
 
             return [
@@ -222,10 +212,10 @@ class OwnerStockController extends Controller
                 'source_type' => $single ? $row->source_type : 'multiple',
                 'source_id' => $single ? $row->source_id : null,
                 'batch_count' => (int) $row->batch_count,
-                'hpp' => (float) ($latestHpp[(int) $row->product_id] ?? $row->hpp),
-                'qty_in' => Qty::normalize($row->qty_in_total),
-                'qty_out' => Qty::normalize($row->qty_out_total),
-                'adjustment' => Qty::normalize($row->adjustment_total),
+                'hpp' => (float) $row->hpp,
+                'qty_in' => (int) $row->qty_in_total,
+                'qty_out' => (int) $row->qty_out_total,
+                'adjustment' => (int) $row->adjustment_total,
                 'qty' => $qty,
                 'satuan' => $row->satuan ?? '',
                 'expired_at' => $expiredAt,
@@ -313,7 +303,7 @@ class OwnerStockController extends Controller
                     'reference_type' => OutletPurchase::class,
                     'reference_id' => $purchase?->id,
                     'owner_stock_id' => $item->owner_stock_id,
-                    'qty_in' => Qty::normalize($item->qty),
+                    'qty_in' => (int) $item->qty,
                     'qty_out' => 0,
                     'balance' => null,
                     'notes' => 'Pembelian langsung outlet ' . ($purchase?->code ?? ''),
@@ -321,21 +311,21 @@ class OwnerStockController extends Controller
             }
         }
 
-        $running = 0.0;
+        $running = 0;
         $movements = $movements
             ->sortBy(fn ($movement) => [
                 optional($movement->created_at)->timestamp ?? 0,
                 (int) $movement->id,
             ])
             ->map(function ($movement) use (&$running) {
-                $running = Qty::normalize($running + (float) $movement->qty_in - (float) $movement->qty_out);
+                $running += (int) $movement->qty_in - (int) $movement->qty_out;
 
                 return [
                     'date' => optional($movement->created_at)->format('d M Y H:i'),
                     'user' => $movement->user?->name ?? 'System',
                     'type' => $movement->type,
-                    'qty_in' => Qty::normalize($movement->qty_in),
-                    'qty_out' => Qty::normalize($movement->qty_out),
+                    'qty_in' => (int) $movement->qty_in,
+                    'qty_out' => (int) $movement->qty_out,
                     'balance' => $running,
                     'reference_type' => $movement->reference_type,
                     'reference_id' => $movement->reference_id,
@@ -495,7 +485,7 @@ class OwnerStockController extends Controller
             ->orderBy('os.id')
             ->get([
                 'os.id', 'os.product_id', 'os.batch_number', 'os.qty', 'os.hpp',
-                'p.name as product_name', 'p.code as product_code', 'p.satuan', 'p.lokasi', 'p.qty_desimal',
+                'p.name as product_name', 'p.code as product_code', 'p.satuan', 'p.lokasi',
                 'c.name as category_name', 'st.serial_number',
             ])
             ->map(fn ($stock) => [
@@ -505,8 +495,7 @@ class OwnerStockController extends Controller
                 'product_code' => $stock->product_code,
                 'batch_number' => $stock->batch_number,
                 'serial_number' => $stock->serial_number,
-                'qty' => Qty::normalize($stock->qty),
-                'qty_desimal' => (bool) $stock->qty_desimal,
+                'qty' => (int) $stock->qty,
                 'hpp' => (float) $stock->hpp,
                 'satuan' => $stock->satuan ?? 'pcs',
                 'kategori' => $stock->category_name ?? '-',
@@ -550,17 +539,11 @@ class OwnerStockController extends Controller
 
                 abort_unless($ownerStock, 422, 'Ada batch stok yang bukan milik outlet / supplier yang dipilih.');
 
-                // Produk non-desimal: stok fisik harus bilangan bulat; produk desimal maksimal 3 angka di belakang koma.
-                $physical = Qty::parse($item['physical_qty']) ?? 0.0;
-                $allowDecimal = (bool) $ownerStock->product?->allowsDecimalQty();
-                abort_if(! $allowDecimal && ! Qty::isWhole($physical), 422, 'Stok fisik harus bilangan bulat untuk produk ini (tidak boleh qty desimal).');
-                abort_if(Qty::hasTooManyDecimals($physical), 422, 'Stok fisik maksimal 3 angka di belakang koma.');
-
                 // adjust() mengunci baris, menghitung selisih terhadap qty terbaru,
                 // dan tidak mencatat apa pun kalau selisihnya 0.
                 $stockService->adjust(
                     $ownerStock,
-                    $physical,
+                    (float) $item['physical_qty'],
                     $request->adjustment_date,
                     $item['keterangan'] ?? null,
                     auth()->user()

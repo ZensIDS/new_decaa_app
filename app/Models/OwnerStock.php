@@ -27,7 +27,6 @@ class OwnerStock extends Model
     ];
 
     protected $casts = [
-        'qty' => 'float',
         'expired_at' => 'date',
         'hpp' => 'float',
     ];

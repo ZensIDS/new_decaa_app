@@ -2,9 +2,11 @@
 <script>
 $(function () {
     var URL_DATA = @json(route('dashboard.sales-data'));
+    // Kasir: periode dikunci hari ini; tanpa pembanding kemarin dan tanpa grafik tren (server juga memaksa).
+    var LOCKED = @json((bool) ($dateLocked ?? false));
     var charts = {};
     var FMT_VIEW = 'DD/MM/YYYY', FMT_API = 'YYYY-MM-DD';
-    var COLORS = ['#3c8dbc', '#00a65a', '#f39c12', '#dd4b39', '#605ca8', '#39cccc', '#d81b60', '#ff851b', '#001f3f', '#7f8c8d'];
+    var COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#3b82f6', '#64748b'];
 
     Highcharts.setOptions({ lang: { thousandsSep: '.', decimalPoint: ',' }, colors: COLORS });
 
@@ -33,7 +35,6 @@ $(function () {
     }
 
     /* ---------- Filter periode ---------- */
-    var LOCKED = @json((bool) ($periodLocked ?? false));   // Admin Pusat: hanya hari ini
     var start = LOCKED ? moment() : moment().startOf('month'), end = moment();
     var $range = $('#dsRange');
     if (!LOCKED) $range.daterangepicker({
@@ -54,7 +55,7 @@ $(function () {
             monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
         }
     }, function (s, e) { start = s; end = e; load(false); });
-    $range.val(start.format(FMT_VIEW) + ' - ' + end.format(FMT_VIEW));
+    if (!LOCKED) $range.val(start.format(FMT_VIEW) + ' - ' + end.format(FMT_VIEW));
 
     $('#dsOutlet').on('change', function () { load(false); });
     $('#dsRefresh').on('click', function () { load(true); });
@@ -95,20 +96,26 @@ $(function () {
         $('#dsPeriodInfo').text('Periode ' + d.periode.label + ' · diperbarui ' + d.dibuat);
 
         $('#cTodayOmzet').text(rp(c.hari_ini.omzet));
-        $('#cTodayDelta').html(delta(c.hari_ini.delta, 'vs kemarin (' + rp(c.hari_ini.kemarin) + ')'));
+        if (LOCKED) {
+            $('#cTodayDelta').text('Hari ini');
+        } else {
+            $('#cTodayDelta').html(delta(c.hari_ini.delta, 'vs kemarin (' + rp(c.hari_ini.kemarin) + ')'));
+        }
         $('#cTodayTrx').text(num(c.hari_ini.transaksi));
 
-        $('#cPeriodOmzet').text(rp(c.periode.omzet));
-        $('#cPeriodDelta').html(delta(c.periode.delta, 'vs periode sebelumnya'));
-        $('#cPeriodTrx').text(num(c.periode.transaksi));
-        $('#cPeriodTrxDelta').html(delta(c.periode.delta_trx, 'vs periode sebelumnya'));
+        if (!LOCKED) {
+            $('#cPeriodOmzet').text(rp(c.periode.omzet));
+            $('#cPeriodDelta').html(delta(c.periode.delta, 'vs periode sebelumnya'));
+            $('#cPeriodTrx').text(num(c.periode.transaksi));
+            $('#cPeriodTrxDelta').html(delta(c.periode.delta_trx, 'vs periode sebelumnya'));
+        }
         $('#cAvg').text(rp(c.periode.rata_rata));
         $('#cPotongan').text(rp(c.periode.potongan));
         $('#cRetur').text('Retur dikurangkan ' + rp(c.periode.retur) + ' · pengganti ' + rp(c.periode.pengganti));
 
         // Tren
         $('#dsTrenInfo').text(d.periode.per_bulan ? '(per bulan)' : '(per hari)');
-        draw('chartTren', {
+        if (!LOCKED) draw('chartTren', {
             chart: { zoomType: 'x' },
             xAxis: { categories: d.tren.labels, tickInterval: Math.max(1, Math.ceil(d.tren.labels.length / 12)) },
             yAxis: [
@@ -117,9 +124,9 @@ $(function () {
             ],
             tooltip: { shared: true },
             series: [
-                { name: 'Omzet', type: 'areaspline', data: d.tren.omzet, color: '#3c8dbc', fillOpacity: .2,
+                { name: 'Omzet', type: 'areaspline', data: d.tren.omzet, color: '#6366f1', fillOpacity: .15, lineWidth: 3, marker: { enabled: false },
                   tooltip: { valuePrefix: 'Rp ', valueDecimals: 0 } },
-                { name: 'Transaksi', type: 'column', yAxis: 1, data: d.tren.transaksi, color: '#c8d6e5' }
+                { name: 'Transaksi', type: 'column', yAxis: 1, data: d.tren.transaksi, color: '#e0e7ff' }
             ],
             legend: { enabled: true }
         });
@@ -128,7 +135,7 @@ $(function () {
         draw('chartMetode', {
             chart: { type: 'pie' },
             tooltip: { pointFormat: '<b>Rp {point.y:,.0f}</b> ({point.percentage:.1f}%)' },
-            plotOptions: { pie: { innerSize: '55%', dataLabels: { enabled: true, format: '{point.name}: {point.percentage:.0f}%', style: { fontSize: '11px' } } } },
+            plotOptions: { pie: { innerSize: '60%', dataLabels: { enabled: true, format: '{point.name}: {point.percentage:.0f}%', style: { fontSize: '11px' } } } },
             series: [{ name: 'Metode', colorByPoint: true,
                 data: $.map(d.metode, function (m) { return { name: m.nama, y: m.omzet }; }) }]
         });
@@ -161,8 +168,8 @@ $(function () {
             ],
             tooltip: { shared: true },
             series: [
-                { name: 'Transaksi', type: 'column', data: d.jam.transaksi, color: '#f39c12' },
-                { name: 'Omzet', type: 'spline', yAxis: 1, data: d.jam.omzet, color: '#605ca8', tooltip: { valuePrefix: 'Rp ', valueDecimals: 0 } }
+                { name: 'Transaksi', type: 'column', data: d.jam.transaksi, color: '#fcd34d' },
+                { name: 'Omzet', type: 'spline', yAxis: 1, data: d.jam.omzet, color: '#6366f1', lineWidth: 3, marker: { enabled: false }, tooltip: { valuePrefix: 'Rp ', valueDecimals: 0 } }
             ]
         });
 

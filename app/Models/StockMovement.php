@@ -20,11 +20,6 @@ class StockMovement extends Model
         'notes',
     ];
 
-    protected $casts = [
-        'qty_in' => 'float',
-        'qty_out' => 'float',
-    ];
-
     public function product()
     {
         return $this->belongsTo(Product::class);

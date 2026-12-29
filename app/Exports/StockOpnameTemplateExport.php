@@ -60,7 +60,7 @@ class StockOpnameTemplateExport implements FromCollection, WithHeadings, WithMap
     {
         static $no = 0;
         $no++;
-        $systemQty   = \App\Support\Qty::normalize($stock->qty ?? 0);
+        $systemQty   = $stock->qty ?? 0;
         $konvDisplay = $stock->product->konversiDisplay($systemQty);
         return [
             $no,
@@ -71,7 +71,7 @@ class StockOpnameTemplateExport implements FromCollection, WithHeadings, WithMap
                 ? Carbon::parse($stock->expired_at)->format('d/m/Y')
                 : '-',
             $stock->product->satuan ?? 'PCS',
-            \App\Support\Qty::format($systemQty).($konvDisplay && $konvDisplay !== '-' ? " ({$konvDisplay})" : ''),
+            $systemQty.($konvDisplay && $konvDisplay !== '-' ? " ({$konvDisplay})" : ''),
             '', // Stok Fisik
             '', // Selisih
         ];

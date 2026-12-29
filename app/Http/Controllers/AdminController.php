@@ -12,10 +12,7 @@ use Illuminate\Validation\Rule;
 class AdminController extends Controller
 {
     /** Role yang tampil di dropdown form (urutan tampil). Kasir tetap boleh lewat validasi. */
-    /** Role pusat: outlet dikosongkan (akses semua outlet). */
-    private const TANPA_OUTLET_ROLES = ['admin', 'akuntan'];
-
-    private const FORM_ROLES = ['superadmin', 'admin', 'akuntan', 'admin-gudang', 'staff-outlet', 'owner'];
+    private const FORM_ROLES = ['superadmin', 'admin', 'admin-gudang', 'staff-outlet', 'owner'];
 
     public function index()
     {
@@ -36,7 +33,7 @@ class AdminController extends Controller
     {
         return view('admins.create', [
             'roles' => $this->formRoles(),
-            'roleLabels' => array_merge(['akuntan' => 'Akuntan'], config('roles.labels', [])),
+            'roleLabels' => config('roles.labels', []),
             'outlets' => Outlet::get(),
         ]);
     }
@@ -45,11 +42,6 @@ class AdminController extends Controller
     {
         $data = $request->validated();
         $data['password'] = Hash::make($data['password']);
-
-        // Admin Pusat & Akuntan mengakses semua outlet: tidak terikat outlet.
-        if (in_array($data['role'], self::TANPA_OUTLET_ROLES, true)) {
-            $data['outlet_id'] = null;
-        }
 
         User::create($data);
 
@@ -69,7 +61,7 @@ class AdminController extends Controller
         return view('admins.edit', [
             'admin' => $admin,
             'roles' => $this->formRoles($admin->role),
-            'roleLabels' => array_merge(['akuntan' => 'Akuntan'], config('roles.labels', [])),
+            'roleLabels' => config('roles.labels', []),
             'outlets' => Outlet::get(),
         ]);
     }
@@ -95,11 +87,6 @@ class AdminController extends Controller
             $data['password'] = Hash::make($data['password']);
         } else {
             unset($data['password']);
-        }
-
-        // Admin Pusat & Akuntan mengakses semua outlet: tidak terikat outlet.
-        if (in_array($data['role'], self::TANPA_OUTLET_ROLES, true)) {
-            $data['outlet_id'] = null;
         }
 
         $admin->update($data);

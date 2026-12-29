@@ -133,26 +133,20 @@
 @endsection
 @section('page-script')
     <script>
-        function fmtQty(n) {
-            n = Math.round((parseFloat(n) || 0) * 1000) / 1000;
-            return n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
-        }
-
         function konversiDisplayFmt(qty, konversiQty, satuanBesar, satuan) {
             satuan = satuan || 'PCS';
-            qty = Math.round((parseFloat(qty) || 0) * 1000) / 1000;
+            qty = parseInt(qty) || 0;
             if (!konversiQty || !satuanBesar) return null;
-            var boxes = Math.floor((qty + 0.0005) / konversiQty);
-            var rem = Math.round((qty - boxes * konversiQty) * 1000) / 1000;
-            if (rem < 0.0005) rem = 0;
+            var boxes = Math.floor(qty / konversiQty);
+            var rem = qty % konversiQty;
             if (rem === 0) return boxes + ' ' + satuanBesar;
-            if (boxes > 0) return boxes + ' ' + satuanBesar + ' ' + fmtQty(rem) + ' ' + satuan;
-            return fmtQty(qty) + ' ' + satuan;
+            if (boxes > 0) return boxes + ' ' + satuanBesar + ' ' + rem + ' ' + satuan;
+            return qty + ' ' + satuan;
         }
 
         function qtyWithLabel(qty, row) {
             var k = konversiDisplayFmt(qty, row.konversi_qty, row.satuan_besar, row.satuan);
-            return fmtQty(qty) + (k ? ' <span class="label label-info">' + k + '</span>' : '');
+            return qty + (k ? ' <span class="label label-info">' + k + '</span>' : '');
         }
 
         function formatRupiah(amount) {
@@ -321,8 +315,8 @@
                     if (res.movements.length) {
                         res.movements.forEach(function (item) {
                             mRows += '<tr><td>' + item.date + '</td><td>' + item.user +
-                                '</td><td>' + item.type + '</td><td>' + fmtQty(item.qty_in) +
-                                '</td><td>' + fmtQty(item.qty_out) + '</td><td>' + fmtQty(item.balance) +
+                                '</td><td>' + item.type + '</td><td>' + (item.qty_in ?? 0) +
+                                '</td><td>' + (item.qty_out ?? 0) + '</td><td>' + (item.balance ?? 0) +
                                 '</td><td>' + (item.notes ?? '-') + '</td></tr>';
                         });
                     } else {

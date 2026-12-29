@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Struk {{ $invoiceNumber ?? $penjualan->code }}</title>
+    <title>Struk {{ $penjualan->code }}</title>
     <script>
         // Ingat pilihan kertas per-perangkat, jadi cetak otomatis dari kasir & Re-Print
         // selalu langsung memakai ukuran terakhir (58 / 80 / faktur) tanpa harus klik lagi.
@@ -12,12 +12,12 @@
             try {
                 var url = new URL(window.location.href);
                 var chosen = url.searchParams.get('paper');
-                if (chosen === '58' || chosen === '80' || chosen === 'faktur' || chosen === 'a4') {
+                if (chosen === '58' || chosen === '80' || chosen === 'faktur') {
                     window.localStorage.setItem('receipt-paper', chosen);
                     return;
                 }
                 var saved = window.localStorage.getItem('receipt-paper');
-                if (saved === '58' || saved === '80' || saved === 'faktur' || saved === 'a4') {
+                if (saved === '58' || saved === '80' || saved === 'faktur') {
                     url.searchParams.set('paper', saved);
                     window.location.replace(url.toString());
                 }
@@ -37,12 +37,12 @@
         $titleFont = $paper === '58' ? '16px' : '20px';
         $totalFont = $paper === '58' ? '15px' : '18px';
         $items = $penjualan->displayItems();
-        $itemCount = \App\Support\Qty::normalize($items->sum(fn ($item) => (float) $item->qty));
+        $itemCount = $items->sum(fn ($item) => (int) $item->qty);
         $subtotalBeforePromotion = $items->sum(fn ($item) => (float) (
             $item->base_subtotal
                 ?? ($item->base_price !== null
-                    ? \App\Support\Qty::money($item->qty, $item->base_price)
-                    : ($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price)))
+                    ? (float) $item->qty * (float) $item->base_price
+                    : ($item->subtotal ?? ((float) $item->qty * (float) $item->price)))
         ));
         $promotionTotal = (float) ($penjualan->promotion_total ?? 0);
         $voucherTotal = (float) ($penjualan->voucher_total ?? 0);
@@ -112,7 +112,7 @@
 
 <body>
     <div class="center">
-        <img class="store-logo" src="{{ asset($penjualan->outlet?->logo ?: 'img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}" onerror="this.onerror=null; this.src='{{ asset('img/logo.png') }}';">
+        <img class="store-logo" src="{{ asset('img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}">
         <div class="store-name">{{ $penjualan->outlet?->name ?? 'LUWES' }}</div>
         @if ($penjualan->outlet?->alamat)<div class="small">{{ $penjualan->outlet->alamat }}</div>@endif
         @if ($penjualan->outlet?->desc)<div class="small">{{ $penjualan->outlet->desc }}</div>@endif
@@ -121,8 +121,12 @@
     <hr>
 
     <table class="meta small">
-        <tr><td>No. Struk</td><td>{{ $invoiceNumber ?? $penjualan->code }}</td></tr>
-        <tr><td>Tanggal</td><td>{{ $printDates['invoice'] ?? optional($penjualan->created_at)->format('d/m/Y') }}</td></tr>
+        <tr><td>No. Struk</td><td>{{ $penjualan->code }}</td></tr>
+        <tr><td>Tanggal</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
+        <tr><td>Kassa</td><td>{{ $penjualan->kasir?->name ?? '—' }}</td></tr>
+        <tr><td>Kasir</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>
+        <tr><td>Jam Cetak</td><td>{{ now()->format('H:i:s') }}</td></tr>
+        <tr><td>Tgl Cetak</td><td>{{ now()->format('d/m/Y') }}</td></tr>
         @if ($penjualan->customer?->name)<tr><td>Customer</td><td>{{ $penjualan->customer->name }}</td></tr>@endif
     </table>
 
@@ -131,19 +135,19 @@
     <table>
         @foreach ($items as $item)
             @php
-                $lineSubtotal = (float) ($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price));
+                $lineSubtotal = (float) ($item->subtotal ?? ((float) $item->qty * (float) $item->price));
                 $unitPrice = (float) $item->price;
                 $referencePrice = (float) ($item->harga_aktif ?? $item->base_price ?? $unitPrice);
                 $discountPerUnit = max(0, $referencePrice - $unitPrice);
-                $discountTotal = \App\Support\Qty::money($item->qty, $discountPerUnit);
+                $discountTotal = $discountPerUnit * (float) $item->qty;
             @endphp
             <tr class="item-row"><td colspan="2" class="item-name">{{ \Illuminate\Support\Str::words($item->product?->name ?? 'Produk', 9, '...') }}</td></tr>
             <tr class="item-row qty-price">
-                <td>@qty($item->qty) x @if ($referencePrice > $unitPrice)<span class="strike">{{ number_format($referencePrice, 0, ',', '.') }}</span> @endif{{ number_format($unitPrice, 0, ',', '.') }}</td>
+                <td>{{ $item->qty }} x @if ($referencePrice > $unitPrice)<span class="strike">{{ number_format($referencePrice, 0, ',', '.') }}</span> @endif{{ number_format($unitPrice, 0, ',', '.') }}</td>
                 <td class="price-col">{{ number_format($lineSubtotal, 0, ',', '.') }}</td>
             </tr>
             @if ($discountTotal > 0)
-                <tr class="disc-row"><td>Diskon Item (@qty($item->qty)x {{ number_format($discountPerUnit, 0, ',', '.') }})</td><td class="disc-value">-{{ number_format($discountTotal, 0, ',', '.') }}</td></tr>
+                <tr class="disc-row"><td>Diskon Item ({{ $item->qty }}x {{ number_format($discountPerUnit, 0, ',', '.') }})</td><td class="disc-value">-{{ number_format($discountTotal, 0, ',', '.') }}</td></tr>
             @endif
         @endforeach
     </table>
@@ -151,7 +155,7 @@
     <hr>
 
     <table class="totals">
-        <tr><td class="label">Jumlah Item</td><td class="value">@qty($itemCount)</td></tr>
+        <tr><td class="label">Jumlah Item</td><td class="value">{{ $itemCount }}</td></tr>
         <tr><td class="label">Subtotal</td><td class="value">@currency($subtotalBeforePromotion)</td></tr>
         @if ($promotionTotal > 0)<tr><td class="label">Diskon Rafaksi</td><td class="value">-@currency($promotionTotal)</td></tr>@endif
         @if ($voucherTotal > 0)<tr><td class="label">Voucher</td><td class="value">-@currency($voucherTotal)</td></tr>@endif
@@ -169,11 +173,11 @@
     <hr>
 
     @if ($penjualan->outlet?->footer)
-        {{-- <div class="center footer-msg">{!! $penjualan->outlet->footer !!}</div> --}}
+        <div class="center footer-msg">{!! $penjualan->outlet->footer !!}</div>
     @else
-        {{-- <div class="center footer-msg"><div>Harga Barang Sudah termasuk PPN</div><div>Terima Kasih Atas Kunjungan Anda</div></div> --}}
+        <div class="center footer-msg"><div>Harga Barang Sudah termasuk PPN</div><div>Terima Kasih Atas Kunjungan Anda</div></div>
     @endif
-    {{-- <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @harapanbaru.supplier</div> --}}
+    <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @mmccomputerpacitan</div>
 
     <div class="no-print">
         <a href="{{ route('outlet.show', $penjualan->outlet_id) }}">Kembali</a>
@@ -182,7 +186,6 @@
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80']) }}" class="{{ $paper === '80' ? 'active' : '' }}">Kertas 80mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'faktur']) }}">Faktur</a>
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'a4']) }}">A4</a>
         </div>
         <div class="tips">
             <b>Supaya pas di printer thermal:</b><br>

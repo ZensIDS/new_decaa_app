@@ -22,12 +22,6 @@ class RequestOrderItem extends Model
         'notes',
     ];
 
-    protected $casts = [
-        'qty_requested' => 'float',
-        'qty_approved' => 'float',
-        'qty_difference' => 'float',
-    ];
-
     public function requestOrder()
     {
         return $this->belongsTo(RequestOrder::class);

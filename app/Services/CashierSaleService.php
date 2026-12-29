@@ -2,25 +2,19 @@
 
 namespace App\Services;
 
-use App\Models\Outlet;
+use App\Models\CashierSession;
 use App\Models\OutletPrice;
 use App\Models\OwnerStock;
-use App\Models\PaymentMethod;
 use App\Models\Penjualan;
 use App\Models\Transaction;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
-use App\Support\InvoiceNumber;
-use App\Support\Qty;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class CashierSaleService
 {
-    /** Semua penjualan kasir memakai metode pembayaran default ini (payment_methods.id = 1). */
-    public const DEFAULT_PAYMENT_METHOD_ID = 1;
-
     public function __construct(
         private readonly PriceCalculator $calculator,
         private readonly OutletStockService $stockService,
@@ -39,7 +33,7 @@ class CashierSaleService
         // gabungkan menjadi satu baris per produk supaya nota tidak menampilkan produk ganda.
         $cart = $cart->groupBy('id')->map(function ($rows) {
             $first = $rows->first();
-            $first->pivot->qty = Qty::normalize($rows->sum(fn ($row) => (float) $row->pivot->qty));
+            $first->pivot->qty = (int) $rows->sum(fn ($row) => (int) $row->pivot->qty);
 
             return $first;
         })->values();
@@ -49,7 +43,19 @@ class CashierSaleService
         }
 
         return DB::transaction(function () use ($user, $data, $cart, $outletId) {
-            // Tanpa buka/tutup kasir & shift: penjualan langsung dicatat (sesi/shift = null).
+            $cashierSession = CashierSession::query()
+                ->where('outlet_id', $outletId)
+                ->where('cashier_id', $user->getAuthIdentifier())
+                ->where('status', 'open')
+                ->lockForUpdate()
+                ->first();
+            if (! $cashierSession) {
+                throw new RuntimeException('Buka kasir dan input saldo awal cash drawer sebelum memproses penjualan.');
+            }
+            $cashierShift = $cashierSession->activeShifts()->first();
+            if (! $cashierShift) {
+                throw new RuntimeException('Isi nama kasir atau lakukan ganti shift sebelum memproses penjualan.');
+            }
 
             $rules = OutletPrice::with('outlet')->where('outlet_id', $outletId)
                 ->currentlyActive()
@@ -60,28 +66,19 @@ class CashierSaleService
             $discountTotal = 0;
 
             foreach ($cart as $product) {
-                // Qty desimal hanya untuk produk yang ditandai qty_desimal; produk lain harus bulat.
-                $requestedQty = Qty::normalize((float) $product->pivot->qty);
-                if (! $product->allowsDecimalQty()) {
-                    if (! Qty::isWhole($requestedQty)) {
-                        throw new RuntimeException("Qty {$product->name} harus bilangan bulat (produk ini tidak boleh qty desimal).");
-                    }
-                    $requestedQty = (float) max(1, round($requestedQty));
-                } elseif (Qty::lte($requestedQty, 0)) {
-                    $requestedQty = 0.001;
-                }
+                $requestedQty = max(1, (int) $product->pivot->qty);
                 $stocks = $this->lockedStocksForCartItem($product, $outletId);
                 $remaining = $requestedQty;
                 // Harga jual memakai HPP terbaru untuk semua batch; stok tetap berkurang per batch (FIFO).
                 $latestHpp = app(\App\Services\LatestHpp::class)->forProduct((int) $outletId, (int) $product->id);
 
                 foreach ($stocks as $ownerStock) {
-                    if (Qty::lte($remaining, 0)) {
+                    if ($remaining <= 0) {
                         break;
                     }
 
-                    $qty = Qty::normalize(min($remaining, (float) $ownerStock->qty));
-                    if (Qty::lte($qty, 0)) {
+                    $qty = min($remaining, (int) $ownerStock->qty);
+                    if ($qty <= 0) {
                         continue;
                     }
 
@@ -90,17 +87,17 @@ class CashierSaleService
                         $rules->get($product->id),
                         $product
                     );
-                    $lineTotal = Qty::money($qty, $price['price']);
+                    $lineTotal = (int) ($price['price'] * $qty);
                     $allocations[] = compact('product', 'ownerStock', 'qty', 'price') + [
                         'line_total' => $lineTotal,
                         'remaining_total' => $lineTotal,
                     ];
                     $subtotal += $lineTotal;
-                    $discountTotal += Qty::money($qty, $price['disc_toko_amount']);
-                    $remaining = Qty::normalize($remaining - $qty);
+                    $discountTotal += (int) ($price['disc_toko_amount'] * $qty);
+                    $remaining -= $qty;
                 }
 
-                if (! Qty::lte($remaining, 0)) {
+                if ($remaining > 0) {
                     throw new RuntimeException("Stok outlet untuk {$product->name} tidak mencukupi.");
                 }
             }
@@ -141,30 +138,27 @@ class CashierSaleService
 
             $voucherTotal = array_sum($voucherAmounts);
             $grandTotal = max(0, $subtotal - $voucherTotal);
-            // Tanpa input uang diterima/kembalian: dianggap dibayar pas sebesar total (transfer).
-            $paidAmount = (float) $grandTotal;
+            $paidAmount = (float) ($data['paid_amount'] ?? 0);
+            if ($paidAmount < $grandTotal) {
+                throw new RuntimeException('Uang Diterima (F9) kurang dari Grand Total.');
+            }
 
-            // Metode pembayaran selalu default (id 1); input dari client diabaikan.
-            $paymentMethod = PaymentMethod::find(self::DEFAULT_PAYMENT_METHOD_ID);
-
-            // Nomor invoice dibuat sekali di sini (counter per outlet, dikunci di transaksi ini),
-            // disimpan, lalu dibaca semua layar. Kolom `code` lama tidak diisi lagi (nullable).
-            $customerId = filled($data['customer_id'] ?? null)
-                ? $data['customer_id']
-                : \App\Models\User::defaultCustomer()->id;
-            $invoiceNumber = InvoiceNumber::generate(
-                Outlet::findOrFail($outletId),
-                \App\Models\User::find($customerId),
-                now()
-            );
+            $lastOrder = Penjualan::where('outlet_id', $outletId)
+                ->lockForUpdate()
+                ->latest('id')
+                ->first();
+            $nextNumber = $lastOrder ? ((int) preg_replace('/\D+/', '', (string) $lastOrder->code) + 1) : 1;
+            $code = 'INV'.str_pad((string) $nextNumber, 6, '0', STR_PAD_LEFT);
 
             $order = Penjualan::create([
-                'invoice_number' => $invoiceNumber,
-                'customer_id' => $customerId,
+                'code' => $code,
+                'customer_id' => filled($data['customer_id'] ?? null)
+                    ? $data['customer_id']
+                    : \App\Models\User::defaultCustomer()->id,
                 'outlet_id' => $outletId,
                 'kasir_id' => $user->getAuthIdentifier(),
-                'cashier_session_id' => null,
-                'cashier_shift_id' => null,
+                'cashier_session_id' => $cashierSession->id,
+                'cashier_shift_id' => $cashierShift->id,
                 'voucher_id' => $vouchers->first()?->id,
                 'salesman_id' => $data['salesman_id'] ?? null,
                 'discount' => $discountTotal,
@@ -176,9 +170,9 @@ class CashierSaleService
                 'grand_total' => $grandTotal,
                 'paid_amount' => $paidAmount,
                 'change_amount' => $paidAmount - $grandTotal,
-                'payment_method_id' => $paymentMethod?->id,
-                'payment_method_name' => $paymentMethod?->name ?? 'Tunai',
-                'payment_reference' => null,
+                'payment_method_id' => $data['payment_method_id'] ?? null,
+                'payment_method_name' => $data['payment_method_name'] ?? null,
+                'payment_reference' => $data['payment_reference'] ?? null,
                 'status' => 'paid',
             ]);
 
@@ -197,9 +191,9 @@ class CashierSaleService
                     'stock_id' => $ownerStock->stock_id,
                     'owner_stock_id' => $ownerStock->id,
                     'qty' => $qty,
-                    'price' => $this->calculator->money($allocation['line_total'] / max(Qty::EPSILON, $qty)),
+                    'price' => $this->calculator->money($allocation['line_total'] / max(1, $qty)),
                     'subtotal' => $allocation['line_total'],
-                    'base_price' => $this->calculator->money($allocation['base_line_total'] / max(Qty::EPSILON, $qty)),
+                    'base_price' => $this->calculator->money($allocation['base_line_total'] / max(1, $qty)),
                     'base_subtotal' => $allocation['base_line_total'],
                     'promotion_discount' => $allocation['promotion_discount'],
                     'promotion_details' => $allocation['promotion_details'],
@@ -212,7 +206,7 @@ class CashierSaleService
                     Penjualan::class,
                     $order->id,
                     $user,
-                    "Penjualan {$order->nomor_tampil} - {$product->name}"
+                    "Penjualan {$order->code} - {$product->name}"
                 );
             }
 
@@ -233,10 +227,10 @@ class CashierSaleService
                 ]);
             }
 
-            if ($paymentMethod) {
+            if (! empty($data['payment_method_id'])) {
                 Transaction::create([
                     'penjualan_id' => $order->id,
-                    'payment_method' => $paymentMethod->id,
+                    'payment_method' => $data['payment_method_id'],
                     'tanggal' => now(),
                     'status' => 'paid',
                 ]);

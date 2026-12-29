@@ -11,7 +11,6 @@ class Penjualan extends Model
 
     protected $fillable = [
         'code',
-        'invoice_number',
         'customer_id',
         'outlet_id',
         'kasir_id',
@@ -45,15 +44,6 @@ class Penjualan extends Model
         'paid_amount' => 'float',
         'change_amount' => 'float',
     ];
-
-    /**
-     * Nomor yang ditampilkan di semua layar (list, show, print, laporan, export).
-     * Nota lama (invoice_number kosong) jatuh ke `code` lama.
-     */
-    public function getNomorTampilAttribute(): ?string
-    {
-        return $this->invoice_number ?: $this->code;
-    }
 
     public function customer()
     {
@@ -128,7 +118,7 @@ class Penjualan extends Model
                 }
 
                 $merged = clone $group->first();
-                $merged->qty = \App\Support\Qty::normalize($group->sum('qty'));
+                $merged->qty = (int) $group->sum('qty');
                 $merged->subtotal = $group->sum(fn ($item) => (float) ($item->subtotal ?? ((float) $item->qty * (float) $item->price)));
                 $merged->base_subtotal = $group->every(fn ($item) => is_null($item->base_subtotal))
                     ? null

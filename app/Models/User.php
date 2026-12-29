@@ -25,7 +25,6 @@ class User extends Authenticatable
         'email',
         'alamat',
         'no_telp',
-        'kode_customer',
         'password',
         'limit_discount',
         'outlet_id',
@@ -117,46 +116,10 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
-    /** Akuntan: sama dengan Admin Pusat, tetapi tanpa pembatasan filter & laporan. */
-    public function isAkuntan(): bool
-    {
-        return $this->role === 'akuntan';
-    }
-
-    /** Kelompok "pusat": Admin Pusat ATAU Akuntan (hak akses & tampilan dasar sama). */
-    public function isPusatGroup(): bool
-    {
-        return $this->isAdmin() || $this->isAkuntan();
-    }
-
-    /** Hanya Admin Pusat yang periodenya dikunci "hari ini" (dashboard & penjualan). */
-    public function hasPeriodLock(): bool
-    {
-        return $this->isAdmin();
-    }
-
-    /** Hanya Akuntan & Superadmin yang boleh melihat menu/halaman Laporan (Admin Pusat tidak). */
-    public function canViewReports(): bool
-    {
-        return ! $this->isAdmin();
-    }
-
-    /** Dashboard penjualan: role di config/roles.php + Akuntan. */
-    public function canSeeSalesDashboard(): bool
-    {
-        return $this->isAkuntan() || $this->hasRole(config('roles.sales_dashboard', []));
-    }
-
-    /** Semua role yang dikenal (config + akuntan), dipakai untuk dropdown/validasi superadmin. */
-    public static function allRoles(): array
-    {
-        return array_values(array_unique(array_merge(config('roles.all', []), ['akuntan'])));
-    }
-
-    /** Akses penuh: superadmin, admin, dan akuntan. */
+    /** Akses penuh: superadmin dan admin. */
     public function hasFullAccess(): bool
     {
-        return $this->isAkuntan() || $this->hasRole(config('roles.full_access', ['superadmin', 'admin']));
+        return $this->hasRole(config('roles.full_access', ['superadmin', 'admin']));
     }
 
     /** Boleh hapus langsung tanpa persetujuan. */
@@ -174,7 +137,7 @@ class User extends Authenticatable
     /** Admin yang hapusnya harus menunggu persetujuan superadmin. */
     public function mustRequestDeletion(): bool
     {
-        return $this->isPusatGroup();
+        return $this->isAdmin();
     }
 
     /**
@@ -191,10 +154,10 @@ class User extends Authenticatable
     public function assignableRoles(): array
     {
         if ($this->isSuperadmin()) {
-            return array_values(array_diff(self::allRoles(), ['customer']));
+            return array_values(array_diff(config('roles.all', []), ['customer']));
         }
 
-        if ($this->isPusatGroup()) {
+        if ($this->isAdmin()) {
             return config('roles.manageable_by_admin', []);
         }
 
@@ -209,12 +172,12 @@ class User extends Authenticatable
         }
 
         // Admin tidak boleh menyentuh akun superadmin (cegah naik jabatan).
-        return $this->isPusatGroup() && in_array($target->role, config('roles.manageable_by_admin', []), true);
+        return $this->isAdmin() && in_array($target->role, config('roles.manageable_by_admin', []), true);
     }
 
     public function roleLabel(): string
     {
-        return config('roles.labels.'.$this->role, $this->isAkuntan() ? 'Akuntan' : ucfirst((string) $this->role));
+        return config('roles.labels.'.$this->role, ucfirst((string) $this->role));
     }
 
     public function isDefaultCustomer(): bool

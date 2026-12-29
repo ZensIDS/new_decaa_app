@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\OwnerStock;
 use App\Models\StockAdjustment;
 use App\Models\StockMovement;
-use App\Support\Qty;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -15,15 +14,14 @@ class OutletStockService
     public function receive(
         int $outletId,
         int $productId,
-        float $qty,
+        int $qty,
         float $hpp,
         array $attributes,
         string $referenceType,
         int $referenceId,
         ?Authenticatable $user = null
     ): OwnerStock {
-        $qty = Qty::normalize($qty);
-        if (Qty::lte($qty, 0)) {
+        if ($qty < 1) {
             throw new RuntimeException('Qty penerimaan outlet harus lebih besar dari nol.');
         }
 
@@ -51,7 +49,7 @@ class OutletStockService
                 ]);
             }
 
-            if (Qty::gte($ownerStock->qty, 0.001) && ! Qty::eq($ownerStock->hpp, $hpp)) {
+            if ((int) $ownerStock->qty > 0 && (float) $ownerStock->hpp !== $hpp) {
                 throw new RuntimeException("Batch {$batchNumber} sudah memiliki HPP berbeda.");
             }
 
@@ -76,7 +74,7 @@ class OutletStockService
                 'reference_id' => $referenceId,
                 'qty_in' => $qty,
                 'qty_out' => 0,
-                'balance' => Qty::normalize($ownerStock->qty),
+                'balance' => $ownerStock->qty,
                 'notes' => $attributes['notes'] ?? 'Penerimaan stock toko',
             ]);
 
@@ -86,20 +84,19 @@ class OutletStockService
 
     public function issue(
         OwnerStock $ownerStock,
-        float $qty,
+        int $qty,
         string $referenceType,
         int $referenceId,
         ?Authenticatable $user = null,
         ?string $notes = null
     ): OwnerStock {
-        $qty = Qty::normalize($qty);
-        if (Qty::lte($qty, 0)) {
+        if ($qty < 1) {
             throw new RuntimeException('Qty pengeluaran outlet harus lebih besar dari nol.');
         }
 
         return DB::transaction(function () use ($ownerStock, $qty, $referenceType, $referenceId, $user, $notes) {
             $locked = OwnerStock::whereKey($ownerStock->id)->lockForUpdate()->firstOrFail();
-            if (! Qty::gte($locked->qty, $qty)) {
+            if ((int) $locked->qty < $qty) {
                 throw new RuntimeException('Saldo stock outlet tidak mencukupi.');
             }
 
@@ -114,7 +111,7 @@ class OutletStockService
                 'reference_id' => $referenceId,
                 'qty_in' => 0,
                 'qty_out' => $qty,
-                'balance' => Qty::normalize($locked->qty),
+                'balance' => $locked->qty,
                 'notes' => $notes ?? 'Pengeluaran stock toko',
             ]);
 
@@ -128,14 +125,13 @@ class OutletStockService
      */
     public function restore(
         OwnerStock $ownerStock,
-        float $qty,
+        int $qty,
         string $referenceType,
         int $referenceId,
         ?Authenticatable $user = null,
         ?string $notes = null
     ): OwnerStock {
-        $qty = Qty::normalize($qty);
-        if (Qty::lte($qty, 0)) {
+        if ($qty < 1) {
             throw new RuntimeException('Qty pengembalian stock outlet harus lebih besar dari nol.');
         }
 
@@ -153,7 +149,7 @@ class OutletStockService
                 'reference_id' => $referenceId,
                 'qty_in' => $qty,
                 'qty_out' => 0,
-                'balance' => Qty::normalize($locked->qty),
+                'balance' => $locked->qty,
                 'notes' => $notes ?? 'Pengembalian stock toko',
             ]);
 
@@ -170,11 +166,10 @@ class OutletStockService
     ): ?StockAdjustment {
         return DB::transaction(function () use ($ownerStock, $physicalQty, $adjustmentDate, $reason, $user) {
             $locked = OwnerStock::whereKey($ownerStock->id)->lockForUpdate()->firstOrFail();
-            $systemQty = Qty::normalize($locked->qty);
-            $physicalQty = Qty::normalize($physicalQty);
-            $difference = Qty::normalize($physicalQty - $systemQty);
+            $systemQty = (float) $locked->qty;
+            $difference = $physicalQty - $systemQty;
 
-            if (Qty::eq($difference, 0)) {
+            if ($difference == 0.0) {
                 return null;
             }
 

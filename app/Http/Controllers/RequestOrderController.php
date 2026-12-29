@@ -11,9 +11,7 @@ use App\Models\RequestOrderNote;
 use App\Models\PickingList;
 use App\Models\PickingListItem;
 use App\Models\Stock;
-use App\Support\Qty;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 
 class RequestOrderController extends Controller
@@ -260,49 +258,14 @@ class RequestOrderController extends Controller
         return response()->json(['status' => 'ok', 'saved_at' => now()->toDateTimeString()]);
     }
 
-    /**
-     * Qty dari input boleh koma ("1,25") atau titik. Mengubah nilai di request jadi angka sebelum validasi.
-     */
-    private function parseQtyFields(Request $request, string $listKey, string $qtyKey): void
-    {
-        $rows = $request->input($listKey);
-        if (! is_array($rows)) {
-            return;
-        }
-        foreach ($rows as $index => $row) {
-            if (is_array($row) && array_key_exists($qtyKey, $row)) {
-                $rows[$index][$qtyKey] = Qty::parse($row[$qtyKey]) ?? $row[$qtyKey];
-            }
-        }
-        $request->merge([$listKey => $rows]);
-    }
-
-    /**
-     * Produk non-desimal harus bulat; produk desimal maksimal 3 angka di belakang koma.
-     * Mengembalikan qty yang sudah dinormalkan.
-     */
-    private function qtyForProduct($product, $value, string $field, string $label = 'Qty'): float
-    {
-        $name = $product?->name ? "{$label} {$product->name}" : $label;
-        $rule = Qty::rule((bool) $product?->allowsDecimalQty(), $name);
-        $rule($field, $value, function ($message) use ($field) {
-            throw ValidationException::withMessages([$field => $message]);
-        });
-
-        return Qty::normalize(Qty::parse($value) ?? 0);
-    }
-
     public function autosaveItem(Request $request, RequestOrder $requestOrder)
     {
-        $request->merge(['qty_requested' => Qty::parse($request->input('qty_requested')) ?? $request->input('qty_requested')]);
         $data = $request->validate([
             'id'            => 'nullable|integer|exists:request_order_items,id',
             'product_id'    => 'required|exists:products,id',
             'qty_requested' => 'required|numeric|min:0',
             'notes'         => 'nullable|string',
         ]);
-
-        $data['qty_requested'] = $this->qtyForProduct(Product::find($data['product_id']), $data['qty_requested'], 'qty_requested');
 
         $duplicate = $requestOrder->items()
             ->where('product_id', $data['product_id'])
@@ -339,7 +302,7 @@ class RequestOrderController extends Controller
         $data = $request->validate([
             'id'       => 'nullable|integer|exists:request_order_notes,id',
             'kategori' => 'required|string|max:255',
-            'qty'      => 'required|integer|min:0', // jumlah sample (bulat)
+            'qty'      => 'required|numeric|min:0',
             'nama_pj'  => 'nullable|string|max:255',
         ]);
 
@@ -411,7 +374,7 @@ class RequestOrderController extends Controller
                 })
                 ->get()
                 ->map(function ($product) {
-                    $product->total_available = Qty::normalize($product->stocks->sum('qty'));
+                    $product->total_available = (int) $product->stocks->sum('qty');
                     return $product;
                 }),
         ]);
@@ -419,13 +382,12 @@ class RequestOrderController extends Controller
 
     public function store(Request $request)
     {
-        $this->parseQtyFields($request, 'items', 'qty_requested');
         $request->validate([
             'owner_id'                   => 'required|exists:outlets,id',
             'request_date'               => 'required|date',
             'items'                      => 'required|array',
             'items.*.product_id'         => 'required|exists:products,id|distinct',
-            'items.*.qty_requested'      => 'required|numeric|min:0.001',
+            'items.*.qty_requested'      => 'required|numeric|min:1',            // changed to numeric
             'extra_notes'                => 'nullable|array',
             'extra_notes.*.kategori'     => 'required_with:extra_notes|string|max:255',
             'extra_notes.*.qty'          => 'required_with:extra_notes|numeric|min:0', // changed to numeric
@@ -442,7 +404,7 @@ class RequestOrderController extends Controller
             'items.*.product_id.distinct'           => 'Produk tidak boleh sama di baris yang berbeda.',
             'items.*.qty_requested.required'        => 'Jumlah diminta harus diisi.',
             'items.*.qty_requested.numeric'         => 'Jumlah diminta harus berupa angka.',
-            'items.*.qty_requested.min'             => 'Jumlah diminta minimal 0,001.',
+            'items.*.qty_requested.min'             => 'Jumlah diminta minimal 1.',
             'extra_notes.array'                     => 'sample barang harus berupa array.',
             'extra_notes.*.kategori.required_with'  => 'Kategori harus diisi jika ada sample barang.',
             'extra_notes.*.kategori.string'         => 'Kategori harus berupa teks.',
@@ -453,11 +415,6 @@ class RequestOrderController extends Controller
             'extra_notes.*.nama_pj.string'          => 'Nama penanggung jawab harus berupa teks.',
             'extra_notes.*.nama_pj.max'             => 'Nama penanggung jawab maksimal 255 karakter.',
         ]);
-
-        $storeProducts = Product::whereIn('id', collect($request->items)->pluck('product_id')->unique()->values())->get()->keyBy('id');
-        foreach ($request->items as $index => $item) {
-            $this->qtyForProduct($storeProducts->get((int) $item['product_id']), $item['qty_requested'], "items.{$index}.qty_requested", 'Jumlah diminta');
-        }
 
         DB::beginTransaction();
         try {
@@ -539,11 +496,10 @@ class RequestOrderController extends Controller
 
     public function processVerification(Request $request, RequestOrder $requestOrder)
     {
-        $this->parseQtyFields($request, 'items', 'qty_approved');
         $request->validate([
             'items' => 'required|array',
             'items.*.id' => 'required|exists:request_order_items,id',
-            'items.*.qty_approved' => 'required|numeric|min:0.001',
+            'items.*.qty_approved' => 'required|integer|min:1',
             'items.*.item_status' => 'required|in:approved,partial,rejected',
         ], [
             'items.required' => 'Item harus diisi.',
@@ -551,7 +507,7 @@ class RequestOrderController extends Controller
             'items.*.id.required' => 'ID item harus diisi.',
             'items.*.id.exists' => 'Item permintaan tidak ditemukan.',
             'items.*.qty_approved.required' => 'Jumlah disetujui harus diisi.',
-            'items.*.qty_approved.numeric' => 'Jumlah disetujui harus berupa angka.',
+            'items.*.qty_approved.integer' => 'Jumlah disetujui harus berupa angka.',
             'items.*.qty_approved.min' => 'Jumlah disetujui minimal 0.',
             'items.*.item_status.required' => 'Status item harus diisi.',
             'items.*.item_status.in' => 'Status item harus dipilih antara approved, partial, atau rejected.',
@@ -568,13 +524,10 @@ class RequestOrderController extends Controller
                 ])->withInput();
             }
 
-            // Produk non-desimal harus bulat; produk desimal maks. 3 angka di belakang koma.
-            $this->qtyForProduct($item->product, $itemData['qty_approved'], 'items.' . array_search($itemData, $request->items) . '.qty_approved', 'Jumlah disetujui');
-
             // Validate against requested qty
-            if (! Qty::gte($item->qty_requested, $itemData['qty_approved'])) {
+            if ($itemData['qty_approved'] > $item->qty_requested) {
                 return back()->withErrors([
-                    'items.' . array_search($itemData, $request->items) . '.qty_approved' => "Product {$item->product->name}: Approved qty cannot exceed requested qty (" . Qty::format($item->qty_requested) . ")"
+                    'items.' . array_search($itemData, $request->items) . '.qty_approved' => "Product {$item->product->name}: Approved qty cannot exceed requested qty ({$item->qty_requested})"
                 ])->withInput();
             }
         }
@@ -603,12 +556,12 @@ class RequestOrderController extends Controller
 
                 // Validate available stock after unreserving
                 if ($itemData['qty_approved'] > 0) {
-                    if (! Qty::gte($stock->qty_available, $itemData['qty_approved'])) {
+                    if ($stock->qty_available < $itemData['qty_approved']) {
                         // Rollback and show error with current available
                         DB::rollBack();
 
                         return back()->withErrors([
-                            'items.' . array_search($itemData, $request->items) . '.qty_approved' => "Product {$item->product->name} (SKU: {$stock->sku}): Only " . Qty::format($stock->qty_available) . " available after releasing previous reservation. Cannot approve " . Qty::format($itemData['qty_approved']) . "."
+                            'items.' . array_search($itemData, $request->items) . '.qty_approved' => "Product {$item->product->name} (SKU: {$stock->sku}): Only {$stock->qty_available} available after releasing previous reservation. Cannot approve {$itemData['qty_approved']}."
                         ])->withInput();
                     }
                 }
@@ -635,14 +588,14 @@ class RequestOrderController extends Controller
                 }
 
                 $item->update([
-                    'qty_approved' => Qty::normalize($itemData['qty_approved']),
+                    'qty_approved' => $itemData['qty_approved'],
                     'item_status' => $itemData['item_status'],
                     'notes' => $itemData['notes'] ?? null,
                 ]);
 
                 // Reserve new quantity
                 if ($itemData['qty_approved'] > 0) {
-                    $stock->reserve(Qty::normalize($itemData['qty_approved']));
+                    $stock->reserve($itemData['qty_approved']);
                 }
 
                 // Determine overall status
@@ -693,12 +646,11 @@ class RequestOrderController extends Controller
 
     public function updateStocks(Request $request, RequestOrder $requestOrder)
     {
-        $this->parseQtyFields($request, 'stock_assignments', 'qty');
         $request->validate([
             'stock_assignments' => 'required|array',
             'stock_assignments.*.item_id' => 'required|exists:request_order_items,id',
             'stock_assignments.*.stock_id' => 'required|exists:stocks,id|distinct',
-            'stock_assignments.*.qty' => 'required|numeric|min:0.001',
+            'stock_assignments.*.qty' => 'required|integer|min:1',
         ], [
             'stock_assignments.required' => 'Penugasan stok harus diisi.',
             'stock_assignments.array' => 'Penugasan stok harus berupa array.',
@@ -708,8 +660,8 @@ class RequestOrderController extends Controller
             'stock_assignments.*.stock_id.exists' => 'Stok yang dipilih tidak ditemukan.',
             'stock_assignments.*.stock_id.distinct' => 'Terdapat stok yang sama (ID :input) dimasukkan lebih dari satu kali.',
             'stock_assignments.*.qty.required' => 'Jumlah stok harus diisi.',
-            'stock_assignments.*.qty.numeric' => 'Jumlah stok harus berupa angka.',
-            'stock_assignments.*.qty.min' => 'Jumlah stok minimal 0,001.',
+            'stock_assignments.*.qty.integer' => 'Jumlah stok harus berupa angka.',
+            'stock_assignments.*.qty.min' => 'Jumlah stok minimal 1.',
         ]);
 
         DB::beginTransaction();
@@ -720,13 +672,10 @@ class RequestOrderController extends Controller
 
             foreach ($grouped as $itemId => $assignments) {
                 $originalItem = RequestOrderItem::find($itemId);
-                foreach ($assignments as $assignment) {
-                    $this->qtyForProduct($originalItem->product, $assignment['qty'], 'stock_assignments', 'Jumlah stok');
-                }
-                $totalQty = Qty::normalize($assignments->sum(fn ($row) => (float) $row['qty']));
+                $totalQty = $assignments->sum('qty');
 
-                if (! Qty::gte($originalItem->qty_requested, $totalQty)) {
-                    throw new \Exception("Product {$originalItem->product->name}: Total assigned qty (" . Qty::format($totalQty) . ") tidak boleh melebihi qty request (" . Qty::format($originalItem->qty_requested) . ")");
+                if ($totalQty > $originalItem->qty_requested) {
+                    throw new \Exception("Product {$originalItem->product->name}: Total assigned qty ({$totalQty}) tidak boleh melebihi qty request ({$originalItem->qty_requested})");
                 }
 
                 // Delete original item (will be replaced by split items)
@@ -736,32 +685,31 @@ class RequestOrderController extends Controller
                 foreach ($assignments as $assignment) {
                     $stock = Stock::find($assignment['stock_id']);
 
-                    $assignQty = Qty::normalize($assignment['qty']);
-                    if (! Qty::gte($stock->qty_available, $assignQty)) {
-                        throw new \Exception("Stock {$stock->sku}: Only " . Qty::format($stock->qty_available) . " available, cannot assign " . Qty::format($assignQty));
+                    if ($stock->qty_available < $assignment['qty']) {
+                        throw new \Exception("Stock {$stock->sku}: Only {$stock->qty_available} available, cannot assign {$assignment['qty']}");
                     }
 
                     RequestOrderItem::create([
                         'request_order_id' => $requestOrder->id,
                         'product_id' => $originalItem->product_id,
                         'stock_id' => $assignment['stock_id'],
-                        'qty_requested' => $assignQty,
-                        'qty_approved' => $assignQty,
+                        'qty_requested' => $assignment['qty'],
+                        'qty_approved' => $assignment['qty'],
                         'item_status' => 'approved',
                         'notes' => $originalItem->notes,
                     ]);
 
-                    $stock->reserve($assignQty);
+                    $stock->reserve($assignment['qty']);
                 }
 
-                if (! Qty::gte($totalQty, $originalItem->qty_requested)) {
+                if ($totalQty < $originalItem->qty_requested) {
                     $hasPartial = true;
 
                     RequestOrderItem::create([
                         'request_order_id' => $requestOrder->id,
                         'product_id' => $originalItem->product_id,
                         'stock_id' => null,
-                        'qty_requested' => Qty::normalize($originalItem->qty_requested - $totalQty),
+                        'qty_requested' => $originalItem->qty_requested - $totalQty,
                         'qty_approved' => 0,
                         'item_status' => 'rejected',
                         'notes' => trim(($originalItem->notes ? $originalItem->notes . ' | ' : '') . 'Sisa qty belum teralokasi saat verifikasi otomatis.'),
@@ -903,7 +851,7 @@ class RequestOrderController extends Controller
             ->selectRaw('stock_id, SUM(qty_approved) as q')
             ->groupBy('stock_id')
             ->pluck('q', 'stock_id')
-            ->map(fn ($v) => Qty::normalize($v))
+            ->map(fn ($v) => (int) $v)
             ->all();
     }
 
@@ -929,10 +877,10 @@ class RequestOrderController extends Controller
             ->orderBy('id', 'asc')                 // Pembelian terlama (FIFO)
             ->get()
             ->each(function ($s) use ($own) {
-                $ownQty = min((float) ($own[$s->id] ?? 0), (float) $s->qty_reserved);
-                $s->pick_available = Qty::normalize(min((float) $s->qty, (float) $s->qty_available + $ownQty));
+                $ownQty = min((int) ($own[$s->id] ?? 0), (int) $s->qty_reserved);
+                $s->pick_available = min((int) $s->qty, (int) $s->qty_available + $ownQty);
             })
-            ->filter(fn ($s) => ! Qty::lte($s->pick_available, 0))
+            ->filter(fn ($s) => $s->pick_available > 0)
             ->values();
     }
 
@@ -986,13 +934,13 @@ class RequestOrderController extends Controller
         // (reservasi dari verifikasi/pilih SKU sebelumnya tidak boleh memblokir picking RO yang sama).
         $availableStocks = $this->pickableStocks($requestOrder, $item->product_id);
 
-        $totalStockAvailable = Qty::normalize($availableStocks->sum('pick_available'));
-        $qtyNeeded = Qty::normalize($item->qty_to_pick); // Contoh: 60 pcs atau 1,25 kg
+        $totalStockAvailable = $availableStocks->sum('pick_available');
+        $qtyNeeded = $item->qty_to_pick; // Contoh: 60 pcs
 
-        if (! Qty::gte($totalStockAvailable, $qtyNeeded)) {
+        if ($totalStockAvailable < $qtyNeeded) {
             return response()->json([
                 'success' => false,
-                'message' => "Total stok gudang dari seluruh SKU (" . Qty::format($totalStockAvailable) . " {$item->product->satuan}) tidak mencukupi kebutuhan (" . Qty::format($qtyNeeded) . " {$item->product->satuan})."
+                'message' => "Total stok gudang dari seluruh SKU ({$totalStockAvailable} pcs) tidak mencukupi kebutuhan ({$qtyNeeded} pcs)."
             ], 422);
         }
 
@@ -1000,16 +948,14 @@ class RequestOrderController extends Controller
         try {
             $remainingToPick = $qtyNeeded;
             $updatedItemsData = []; // Untuk menampung response ke FE
-            $isFirstRow = true;
 
             foreach ($availableStocks as $stock) {
-                if (Qty::lte($remainingToPick, 0)) break;
+                if ($remainingToPick <= 0) break;
 
                 // Tentukan berapa jumlah yang bisa diambil dari SKU/Batch ini
-                $take = Qty::normalize(min($stock->pick_available, $remainingToPick));
+                $take = min($stock->pick_available, $remainingToPick);
 
-                if ($isFirstRow) {
-                    $isFirstRow = false;
+                if ($remainingToPick == $qtyNeeded) {
                     // JIKA INI SKU PERTAMA: Update baris draf asli yang sudah ada di tabel
                     $item->update([
                         'stock_id'   => $stock->id,
@@ -1052,7 +998,7 @@ class RequestOrderController extends Controller
                     ];
                 }
 
-                $remainingToPick = Qty::normalize($remainingToPick - $take);
+                $remainingToPick -= $take;
             }
 
             DB::commit();
@@ -1098,13 +1044,12 @@ class RequestOrderController extends Controller
             return response()->json(['success' => false, 'message' => 'Sesi picking tidak ditemukan.'], 404);
         }
 
-        $request->merge(['qty_to_pick' => Qty::parse($request->input('qty_to_pick')) ?? $request->input('qty_to_pick')]);
         $validated = $request->validate([
             'item_id'     => 'required|integer|exists:picking_list_items,id',
-            'qty_to_pick' => 'required|numeric|min:0',
+            'qty_to_pick' => 'required|integer|min:0',
         ], [
             'qty_to_pick.required' => 'Qty diminta harus diisi.',
-            'qty_to_pick.numeric'  => 'Qty diminta harus berupa angka.',
+            'qty_to_pick.integer'  => 'Qty diminta harus berupa angka.',
             'qty_to_pick.min'      => 'Qty diminta tidak boleh kurang dari 0.',
         ]);
 
@@ -1121,11 +1066,10 @@ class RequestOrderController extends Controller
         }
 
         $product     = $item->product;
-        // Produk non-desimal harus bulat; produk desimal maks. 3 angka di belakang koma.
-        $newTotalQty = $this->qtyForProduct($product, $validated['qty_to_pick'], 'qty_to_pick', 'Qty diminta');
+        $newTotalQty = (int) $validated['qty_to_pick'];
 
         // Helper lokal: hitung tampilan konversi sesuai qty, null kalau produk tidak punya konversi
-        $conversionDisplay = function (float $qty) use ($product) {
+        $conversionDisplay = function (int $qty) use ($product) {
             if ($product && $product->konversi_qty && $product->satuan_besar) {
                 return $product->konversiDisplay($qty);
             }
@@ -1186,14 +1130,14 @@ class RequestOrderController extends Controller
             // Termasuk reservasi milik RO ini sendiri (lihat pickableStocks)
             $availableStocks = $this->pickableStocks($requestOrder, $item->product_id);
 
-            $totalAvailable = Qty::normalize($availableStocks->sum('pick_available'));
+            $totalAvailable = $availableStocks->sum('pick_available');
 
-            if (! Qty::gte($totalAvailable, $newTotalQty)) {
+            if ($totalAvailable < $newTotalQty) {
                 DB::rollBack();
 
                 return response()->json([
                     'success' => false,
-                    'message' => "Total stok gudang dari seluruh SKU (" . Qty::format($totalAvailable) . " pcs) tidak mencukupi kebutuhan baru (" . Qty::format($newTotalQty) . " pcs).",
+                    'message' => "Total stok gudang dari seluruh SKU ({$totalAvailable} pcs) tidak mencukupi kebutuhan baru ({$newTotalQty} pcs).",
                 ], 422);
             }
 
@@ -1202,9 +1146,9 @@ class RequestOrderController extends Controller
             $isFirst = true;
 
             foreach ($availableStocks as $stock) {
-                if (Qty::lte($remaining, 0)) break;
+                if ($remaining <= 0) break;
 
-                $take = Qty::normalize(min($stock->pick_available, $remaining));
+                $take = min($stock->pick_available, $remaining);
 
                 if ($isFirst) {
                     $item->update([
@@ -1234,7 +1178,7 @@ class RequestOrderController extends Controller
                     'expired_at' => $stock->expired_at ? \Carbon\Carbon::parse($stock->expired_at)->format('d/m/Y') : '-',
                 ];
 
-                $remaining = Qty::normalize($remaining - $take);
+                $remaining -= $take;
             }
 
             DB::commit();
@@ -1310,11 +1254,11 @@ class RequestOrderController extends Controller
             $pickedByStock = $pickingList->items
                 ->where('is_picked', 1)
                 ->groupBy('stock_id')
-                ->map(fn ($rows) => Qty::normalize($rows->sum('qty_picked')));
+                ->map(fn ($rows) => (int) $rows->sum('qty_picked'));
 
             foreach ($ownReserved as $stockId => $reservedQty) {
-                $leftover = Qty::normalize((float) $reservedQty - (float) ($pickedByStock[$stockId] ?? 0));
-                if (! Qty::lte($leftover, 0)) {
+                $leftover = (int) $reservedQty - (int) ($pickedByStock[$stockId] ?? 0);
+                if ($leftover > 0) {
                     Stock::find($stockId)?->unreserve($leftover);
                 }
             }

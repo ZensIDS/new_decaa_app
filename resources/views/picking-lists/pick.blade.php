@@ -116,8 +116,7 @@
                                             <td>
                                                 <input type="number" class="form-control qty-input"
                                                     value="{{ $item->qty_picked }}" min="0"
-                                                    step="{{ $item->product->allowsDecimalQty() ? '0.001' : '1' }}"
-                                                    max="{{ $item->qty_to_pick }}" style="width:90px;">
+                                                    max="{{ $item->qty_to_pick }}" style="width:80px;">
                                             </td>
                                             <td>
                                                 <div style="display:flex;gap:4px;align-items:center;">
@@ -167,8 +166,6 @@
 @section('page-script')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
-    // Qty desimal: bulatkan 3 angka di belakang koma (hindari 0.30000000000000004).
-    function r3(v) { return Math.round((parseFloat(String(v).replace(',', '.')) || 0) * 1000) / 1000; }
     var baseExportUrl    = '{{ route('laporan.pickinglist', $pickingList->id) }}';
     var bulkUpdateUrl    = '{{ route('picking-lists.bulk-update', $pickingList->id) }}';
     var pickerNameUrl    = '{{ route('picking-lists.update-picker-name', $pickingList->id) }}';
@@ -239,7 +236,7 @@
         var productCode  = $row.data('product-code');
         var barcode      = $row.find('.val-barcode-input').val().trim();
         var qtyPicked    = $row.find('.qty-input').val();
-        var qtyMax       = r3($row.find('.qty-input').attr('max'));
+        var qtyMax       = parseInt($row.find('.qty-input').attr('max'));
 
         if (!barcode) {
             markRowError($row, 'Barcode wajib diisi untuk validasi.');
@@ -249,7 +246,7 @@
             markRowError($row, 'Barcode tidak cocok. Expected: ' + productCode);
             return false;
         }
-        if (r3(qtyPicked) > qtyMax + 0.0005) {
+        if (parseInt(qtyPicked) > qtyMax) {
             markRowError($row, 'Qty melebihi maksimal (' + qtyMax + ').');
             return false;
         }
@@ -311,7 +308,7 @@
             var productCode = $row.data('product-code');
             var barcode     = $row.find('.val-barcode-input').val().trim();
             var qtyPicked   = $row.find('.qty-input').val();
-            var qtyMax      = r3($row.find('.qty-input').attr('max'));
+            var qtyMax      = parseInt($row.find('.qty-input').attr('max'));
 
             if (!barcode) {
                 markRowError($row, 'Barcode wajib diisi untuk validasi.');
@@ -323,7 +320,7 @@
                 skipIds[itemId] = true;
                 return;
             }
-            if (r3(qtyPicked) > qtyMax + 0.0005) {
+            if (parseInt(qtyPicked) > qtyMax) {
                 markRowError($row, 'Qty melebihi maksimal (' + qtyMax + ').');
                 skipIds[itemId] = true;
                 return;
@@ -477,17 +474,17 @@
         
             // Jalankan validasi barcode row tersebut
             var qtyPicked  = $matched.find('.qty-input').val() || 1;
-            var qtyMax     = r3($matched.find('.qty-input').attr('max'));
+            var qtyMax     = parseInt($matched.find('.qty-input').attr('max'));
             var productCode = $matched.data('product-code');
             var productName = $matched.data('product-name');
         
-            // Pastikan qty_picked lebih dari 0 (default 1, atau sisa qty bila kurang dari 1 untuk produk desimal)
-            if (!(r3(qtyPicked) > 0)) {
-                qtyPicked = Math.min(1, qtyMax);
-                $matched.find('.qty-input').val(qtyPicked);
+            // Pastikan qty_picked minimal 1
+            if (parseInt(qtyPicked) < 1) {
+                $matched.find('.qty-input').val(1);
+                qtyPicked = 1;
             }
         
-            if (r3(qtyPicked) > qtyMax + 0.0005) {
+            if (parseInt(qtyPicked) > qtyMax) {
                 Swal.fire({
                     icon: 'error',
                     title: 'Qty Melebihi Batas',

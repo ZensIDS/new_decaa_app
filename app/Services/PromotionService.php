@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Promotion;
-use App\Support\Qty;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -70,7 +69,7 @@ class PromotionService
             $allocation['line_total'] = (int) ($allocation['line_total'] ?? $allocation['base_line_total']);
             $allocation['promotion_discount'] = (int) ($allocation['promotion_discount'] ?? 0);
             $allocation['promotion_details'] = $allocation['promotion_details'] ?? [];
-            $availableQty[$index] = Qty::normalize($allocation['qty']);
+            $availableQty[$index] = (int) $allocation['qty'];
         }
         unset($allocation);
 
@@ -99,7 +98,7 @@ class PromotionService
             }
 
             if ($persistUsage) {
-                $promotion->increment('used_qty', Qty::normalize($result['quantity']));
+                $promotion->increment('used_qty', (int) $result['quantity']);
             }
 
             $applications[] = [
@@ -131,47 +130,42 @@ class PromotionService
         $details = [];
         $quotaRemaining = $promotion->quota_qty === null
             ? PHP_INT_MAX
-            : max(0.0, Qty::normalize((float) $promotion->quota_qty - (float) $promotion->used_qty));
+            : max(0, (int) $promotion->quota_qty - (int) $promotion->used_qty);
 
         foreach ($promotion->promotionProducts as $target) {
-            if (Qty::lte($quotaRemaining, 0)) {
+            if ($quotaRemaining <= 0) {
                 break;
             }
 
             $targetLimit = $promotion->max_qty === null
                 ? PHP_INT_MAX
-                : Qty::normalize($promotion->max_qty);
+                : (int) $promotion->max_qty;
             foreach ($allocations as $index => &$allocation) {
-                if (Qty::lte($targetLimit, 0) || Qty::lte($quotaRemaining, 0) || Qty::lte($availableQty[$index], 0)) {
+                if ($targetLimit <= 0 || $quotaRemaining <= 0 || $availableQty[$index] <= 0) {
                     continue;
                 }
                 if ((int) $allocation['product']->id !== (int) $target->product_id) {
                     continue;
                 }
 
-                $qty = Qty::normalize(min($availableQty[$index], $targetLimit, $quotaRemaining));
-                if (Qty::lte($qty, 0)) {
-                    continue;
-                }
+                $qty = min($availableQty[$index], $targetLimit, $quotaRemaining);
                 $unitPrice = (int) $allocation['price']['price'];
                 $discountPerUnit = $this->flashDiscountPerUnit($unitPrice, $promotion);
                 if ($discountPerUnit <= 0) {
                     continue;
                 }
 
-                // Diskon dan dasar dibulatkan ke rupiah sekali per baris (qty bisa pecahan).
-                $lineDiscount = Qty::money($qty, $discountPerUnit);
-                $lineBasis = Qty::money($qty, $unitPrice);
+                $lineDiscount = $discountPerUnit * $qty;
                 $this->applyLineDiscount($allocation, $availableQty, $index, $qty, $lineDiscount, $promotion);
                 $amount += $lineDiscount;
-                $basis += $lineBasis;
-                $quantity = Qty::normalize($quantity + $qty);
-                $targetLimit = Qty::normalize($targetLimit - $qty);
-                $quotaRemaining = Qty::normalize($quotaRemaining - $qty);
+                $basis += $unitPrice * $qty;
+                $quantity += $qty;
+                $targetLimit -= $qty;
+                $quotaRemaining -= $qty;
                 $details[] = [
                     'product_id' => $target->product_id,
                     'quantity' => $qty,
-                    'basis_amount' => $lineBasis,
+                    'basis_amount' => $unitPrice * $qty,
                     'amount' => $lineDiscount,
                 ];
             }
@@ -183,7 +177,7 @@ class PromotionService
             'basis' => $basis,
             'quantity' => $quantity,
             'details' => $details,
-            'eligible' => ! Qty::lte($quantity, 0),
+            'eligible' => $quantity > 0,
         ];
     }
 
@@ -195,35 +189,33 @@ class PromotionService
         $details = [];
         $bundleCount = $this->bundleCount($allocations, $availableQty, $promotion);
         if ($promotion->max_qty !== null) {
-            // Jumlah paket selalu bilangan bulat.
-            $bundleCount = min($bundleCount, (int) floor((float) $promotion->max_qty + Qty::EPSILON));
+            $bundleCount = min($bundleCount, (int) $promotion->max_qty);
         }
         if ($promotion->quota_qty !== null) {
-            $quotaLeft = max(0.0, (float) $promotion->quota_qty - (float) $promotion->used_qty);
-            $bundleCount = min($bundleCount, (int) floor($quotaLeft + Qty::EPSILON));
+            $bundleCount = min($bundleCount, max(0, (int) $promotion->quota_qty - (int) $promotion->used_qty));
         }
 
         for ($bundleNumber = 0; $bundleNumber < $bundleCount; $bundleNumber++) {
             $bundleLines = [];
             foreach ($promotion->promotionProducts as $target) {
-                $remaining = Qty::normalize($target->required_qty);
+                $remaining = (int) ceil((float) $target->required_qty);
                 foreach ($allocations as $index => $allocation) {
-                    if (Qty::lte($remaining, 0) || Qty::lte($availableQty[$index], 0)) {
+                    if ($remaining <= 0 || $availableQty[$index] <= 0) {
                         continue;
                     }
                     if ((int) $allocation['product']->id !== (int) $target->product_id) {
                         continue;
                     }
 
-                    $qty = Qty::normalize(min($availableQty[$index], $remaining));
+                    $qty = min($availableQty[$index], $remaining);
                     $bundleLines[] = [
                         'index' => $index,
                         'qty' => $qty,
-                        'base' => Qty::money($qty, (int) $allocation['price']['price']),
+                        'base' => (int) $allocation['price']['price'] * $qty,
                     ];
-                    $remaining = Qty::normalize($remaining - $qty);
+                    $remaining -= $qty;
                 }
-                if (! Qty::lte($remaining, 0)) {
+                if ($remaining > 0) {
                     $bundleLines = [];
                     break 2;
                 }
@@ -260,7 +252,7 @@ class PromotionService
                         $promotion
                     );
                 } else {
-                    $availableQty[$line['index']] = max(0.0, Qty::normalize($availableQty[$line['index']] - $line['qty']));
+                    $availableQty[$line['index']] = max(0, $availableQty[$line['index']] - $line['qty']);
                 }
                 $remainingDiscount -= $lineDiscount;
             }
@@ -280,7 +272,7 @@ class PromotionService
                 'amount' => $bundleDiscount,
                 'bonuses' => $bonuses->map(fn ($bonus) => [
                     'name' => $bonus->name,
-                    'qty' => Qty::normalize($bonus->qty),
+                    'qty' => (int) $bonus->qty,
                 ])->values()->all(),
             ];
         }
@@ -304,9 +296,8 @@ class PromotionService
                     $available += $availableQty[$index];
                 }
             }
-            // required_qty boleh pecahan (mis. 0,5 kg), jadi batas bawahnya bukan 1.
-            $required = max(0.001, (float) $target->required_qty);
-            $counts[] = (int) floor(($available + Qty::EPSILON) / $required);
+            $required = max(1, (float) $target->required_qty);
+            $counts[] = (int) floor($available / $required);
         }
 
         return empty($counts) ? 0 : min($counts);
@@ -337,11 +328,11 @@ class PromotionService
         array &$allocation,
         array &$availableQty,
         int $index,
-        float $qty,
+        int $qty,
         int $amount,
         Promotion $promotion
     ): void {
-        if (Qty::lte($qty, 0) || $amount <= 0) {
+        if ($qty <= 0 || $amount <= 0) {
             return;
         }
 
@@ -354,6 +345,6 @@ class PromotionService
             'quantity' => $qty,
             'amount' => $amount,
         ];
-        $availableQty[$index] = max(0.0, Qty::normalize($availableQty[$index] - $qty));
+        $availableQty[$index] = max(0, $availableQty[$index] - $qty);
     }
 }

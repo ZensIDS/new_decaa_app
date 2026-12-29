@@ -15,6 +15,7 @@ use App\Models\Promotion;
 use App\Models\RefundPenjualan;
 use App\Models\Stock;
 use App\Support\OutletAccess;
+use App\Support\PenjualanFilter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -28,7 +29,7 @@ class OutletLaporanService
 
         return [
             'outlet_id' => $this->outletId($request),
-            'kasir_id' => $request->filled('kasir_id') ? (int) $request->input('kasir_id') : null,
+            'kasir_id' => PenjualanFilter::requestedKasirId($request),
             'promotion_id' => $request->filled('promotion_id') ? (int) $request->input('promotion_id') : null,
             'mulai' => $start->toDateString(),
             'selesai' => $end->toDateString(),
@@ -39,7 +40,7 @@ class OutletLaporanService
     {
         [$start, $end] = $this->dateRange($request);
         $outletId = $this->outletId($request);
-        $cashierId = $request->filled('kasir_id') ? (int) $request->input('kasir_id') : null;
+        $cashierId = PenjualanFilter::requestedKasirId($request);
 
         $sales = $this->saleQuery($start, $end, $outletId, $cashierId)
             ->with([
@@ -58,7 +59,7 @@ class OutletLaporanService
             $saleTotal = 0.0;
             foreach ($sale->items as $item) {
                 $returnedQty = (float) ($returnedByItem[$item->id] ?? 0);
-                $qty = \App\Support\Qty::normalize(max(0, (float) $item->qty - $returnedQty));
+                $qty = max(0, (float) $item->qty - $returnedQty);
                 $unitPrice = (float) ($item->price ?? 0);
                 if ($qty <= 0) {
                     continue;
@@ -82,7 +83,7 @@ class OutletLaporanService
 
             $transactions->push([
                 'date' => $sale->created_at,
-                'invoice' => $sale->nomor_tampil,
+                'invoice' => $sale->code,
                 'outlet' => $sale->outlet?->name ?? '-',
                 'cashier' => $this->cashierName($sale),
                 'payment_method' => $this->paymentMethod($sale),
@@ -99,7 +100,7 @@ class OutletLaporanService
         foreach ($refunds as $refund) {
             $replacementTotal = 0.0;
             foreach ($refund->items->where('type', 'replacement') as $item) {
-                $qty = \App\Support\Qty::normalize($item->qty ?? 0);
+                $qty = (float) ($item->qty ?? 0);
                 $unitPrice = (float) ($item->unit_price ?? 0);
                 $subtotal = (float) ($item->subtotal ?? ($qty * $unitPrice));
                 if ($qty <= 0) {
@@ -109,7 +110,7 @@ class OutletLaporanService
                 $replacementTotal += $subtotal;
                 $rows->push($this->saleRow($refund->penjualan, $item->product, [
                     'date' => $refund->created_at,
-                    'invoice' => $refund->penjualan?->nomor_tampil ?? $refund->code,
+                    'invoice' => $refund->penjualan?->code ?? $refund->code,
                     'outlet' => $refund->outlet?->name ?? '-',
                     'cashier' => $this->cashierName($refund->penjualan),
                     'qty' => $qty,
@@ -123,7 +124,7 @@ class OutletLaporanService
             if ($replacementTotal > 0) {
                 $transactions->push([
                     'date' => $refund->created_at,
-                    'invoice' => $refund->penjualan?->nomor_tampil ?? $refund->code,
+                    'invoice' => $refund->penjualan?->code ?? $refund->code,
                     'outlet' => $refund->outlet?->name ?? '-',
                     'cashier' => $this->cashierName($refund->penjualan),
                     'payment_method' => $refund->payment_method_name ?: $this->paymentMethod($refund->penjualan),
@@ -187,7 +188,7 @@ class OutletLaporanService
                 }
 
                 $returnedQty = (float) ($returnedByItem[$item->id] ?? 0);
-                $qty = \App\Support\Qty::normalize(max(0, (float) $item->qty - $returnedQty));
+                $qty = max(0, (float) $item->qty - $returnedQty);
                 if ($qty <= 0) {
                     continue;
                 }
@@ -197,7 +198,7 @@ class OutletLaporanService
                 // A return reduces the rafaksi quantity and its discount in the
                 // same proportion as the original item quantity.
                 $ratio = (float) $item->qty > 0 ? $qty / (float) $item->qty : 0;
-                $rafaksiQty = \App\Support\Qty::normalize(min($qty, $promotionQty * $ratio));
+                $rafaksiQty = min($qty, $promotionQty * $ratio);
                 $discountTotal = $discount * $ratio;
                 if ($rafaksiQty <= 0 || $discountTotal <= 0) {
                     continue;
@@ -221,7 +222,7 @@ class OutletLaporanService
         }
         $rows = $rows->groupBy('product_id')->map(function ($productRows) {
             $first = $productRows->first();
-            $qty = \App\Support\Qty::normalize($productRows->sum('qty'));
+            $qty = (float) $productRows->sum('qty');
             $discount = (float) $productRows->sum('discount_total');
             $subtotal = (float) $productRows->sum('subtotal');
 
@@ -247,7 +248,7 @@ class OutletLaporanService
             'summary' => [
                 'total_penjualan' => (float) $rows->sum('subtotal'),
                 'total_diskon' => (float) $rows->sum('discount_total'),
-                'qty' => \App\Support\Qty::normalize($rows->sum('qty')),
+                'qty' => (float) $rows->sum('qty'),
             ],
             ...$this->filters($request),
             'mulai' => $start->toDateString(),
@@ -275,15 +276,15 @@ class OutletLaporanService
                 $rows->push([
                     'tanggal' => $refund->created_at,
                     'kode_retur' => $refund->code,
-                    'invoice' => $refund->penjualan?->nomor_tampil ?? '-',
+                    'invoice' => $refund->penjualan?->code ?? '-',
                     'outlet' => $refund->outlet?->name ?? '-',
                     'petugas' => $refund->user?->name ?? '-',
                     'barang_retur' => $returned?->product?->name ?? '-',
                     'barcode_retur' => $returned?->product?->code ?? '-',
-                    'qty_retur' => \App\Support\Qty::normalize($returned?->qty ?? 0),
+                    'qty_retur' => (float) ($returned?->qty ?? 0),
                     'barang_pengganti' => $replacement?->product?->name ?? '-',
                     'barcode_pengganti' => $replacement?->product?->code ?? '-',
-                    'qty_pengganti' => \App\Support\Qty::normalize($replacement?->qty ?? 0),
+                    'qty_pengganti' => (float) ($replacement?->qty ?? 0),
                     'selisih' => $index === 0 ? (float) ($refund->difference ?? 0) : 0,
                     'keterangan' => $refund->notes ?? '',
                 ]);
@@ -294,8 +295,8 @@ class OutletLaporanService
             'rows' => $rows->values(),
             'summary' => [
                 'jumlah_retur' => $refunds->count(),
-                'total_barang_retur' => \App\Support\Qty::normalize($refunds->flatMap(fn ($refund) => $refund->items)->where('type', 'return')->sum('qty')),
-                'total_barang_pengganti' => \App\Support\Qty::normalize($refunds->flatMap(fn ($refund) => $refund->items)->where('type', 'replacement')->sum('qty')),
+                'total_barang_retur' => (float) $refunds->flatMap(fn ($refund) => $refund->items)->where('type', 'return')->sum('qty'),
+                'total_barang_pengganti' => (float) $refunds->flatMap(fn ($refund) => $refund->items)->where('type', 'replacement')->sum('qty'),
                 'total_selisih' => (float) $refunds->sum('difference'),
             ],
             ...$this->filters($request),
@@ -319,7 +320,7 @@ class OutletLaporanService
         // the same outlet/product so the report never falls back to SKU rows.
         $rows = $stocks->groupBy(fn ($stock) => $stock->owner_id.'-'.$stock->product_id)->map(function ($stockRows) use ($prices) {
             $stock = $stockRows->first();
-            $qty = \App\Support\Qty::normalize($stockRows->sum('qty'));
+            $qty = (float) $stockRows->sum('qty');
             $stockValue = (float) $stockRows->sum(function ($row) {
                 $hpp = (float) ($row->hpp ?? $row->stock?->harga_beli ?? $row->product?->harga_beli ?? 0);
 
@@ -354,7 +355,7 @@ class OutletLaporanService
             'summary' => [
                 'total_persediaan_sebelum_pajak' => (float) $rows->sum('inventory_before_tax'),
                 'total_persediaan_setelah_pajak' => (float) $rows->sum('inventory_after_tax'),
-                'total_qty' => \App\Support\Qty::normalize($rows->sum('qty')),
+                'total_qty' => (float) $rows->sum('qty'),
             ],
             ...$this->filters($request),
         ];
@@ -401,7 +402,7 @@ class OutletLaporanService
             foreach ($sale->items as $item) {
                 $key = $sale->outlet_id.'-'.$item->product_id;
                 $returned = $returnedByItem[$item->id] ?? 0;
-                $salesQty[$key] = \App\Support\Qty::normalize(($salesQty[$key] ?? 0) + max(0, (float) $item->qty - (float) $returned));
+                $salesQty[$key] = ($salesQty[$key] ?? 0) + max(0, (float) $item->qty - (float) $returned);
             }
         }
 
@@ -410,7 +411,7 @@ class OutletLaporanService
         foreach ($replacementQuery->get() as $refund) {
             foreach ($refund->items->where('type', 'replacement') as $item) {
                 $key = $refund->outlet_id.'-'.$item->product_id;
-                $salesQty[$key] = \App\Support\Qty::normalize(($salesQty[$key] ?? 0) + (float) ($item->qty ?? 0));
+                $salesQty[$key] = ($salesQty[$key] ?? 0) + (float) ($item->qty ?? 0);
             }
         }
 
@@ -450,14 +451,10 @@ class OutletLaporanService
                 $poPerMonth = $poCount / 3;
                 $frequency = max(1, min(4, (int) ceil($poPerMonth)));
                 $factor = [1 => 2.5, 2 => 1.875, 3 => 1.25, 4 => 0.625][$frequency];
-                $manualMin = \App\Support\Qty::normalize($product->min_stock ?? 0);
-                // Produk desimal: min stok dibulatkan ke atas 3 desimal; produk biasa: ke atas bilangan bulat.
-                $autoMin = round($averageSold * $factor, 6);
-                $minStock = $eligible
-                    ? ($product->allowsDecimalQty() ? \App\Support\Qty::normalize(ceil($autoMin * 1000) / 1000) : (float) ceil($autoMin))
-                    : $manualMin;
-                $currentQty = \App\Support\Qty::normalize($warehouseStocks[$productId] ?? 0);
-                $outOfStock = ! \App\Support\Qty::gte($currentQty, $minStock);
+                $manualMin = (int) ($product->min_stock ?? 0);
+                $minStock = $eligible ? (int) ceil($averageSold * $factor) : $manualMin;
+                $currentQty = (float) ($warehouseStocks[$productId] ?? 0);
+                $outOfStock = $currentQty < $minStock;
 
                 $rows->push([
                     'outlet_id' => $currentOutletId,
@@ -475,7 +472,7 @@ class OutletLaporanService
                     'manual_min_stock' => $manualMin,
                     'min_stock' => $minStock,
                     'stock_qty' => $currentQty,
-                    'suggested_po_qty' => $outOfStock ? max(0, \App\Support\Qty::normalize($minStock - $currentQty)) : 0,
+                    'suggested_po_qty' => $outOfStock ? max(0, $minStock - $currentQty) : 0,
                     'status' => $outOfStock ? 'out_of_stock' : 'normal',
                     'calculation_status' => $eligible ? 'auto (3 bulan)' : 'manual (belum 3 bulan)',
                 ]);
@@ -488,7 +485,7 @@ class OutletLaporanService
             'summary' => [
                 'total_produk' => $rows->count(),
                 'out_of_stock' => $rows->where('status', 'out_of_stock')->count(),
-                'total_suggested_po' => \App\Support\Qty::normalize($rows->sum('suggested_po_qty')),
+                'total_suggested_po' => (float) $rows->sum('suggested_po_qty'),
             ],
             'asOf' => $asOf->toDateString(),
             'windowStart' => $windowStart->toDateString(),
@@ -499,6 +496,11 @@ class OutletLaporanService
 
     protected function dateRange(Request $request): array
     {
+        // Role terkunci tanggal (kasir): selalu hari ini, parameter tanggal diabaikan.
+        if (PenjualanFilter::isDateLocked($request->user())) {
+            return [now()->startOfDay(), now()->endOfDay()];
+        }
+
         $start = $request->input('tanggal_mulai', now()->startOfMonth()->toDateString());
         $end = $request->input('tanggal_selesai', now()->toDateString());
 
@@ -560,12 +562,12 @@ class OutletLaporanService
     {
         return [
             'tanggal' => $values['date'] ?? $sale?->created_at,
-            'invoice' => $values['invoice'] ?? $sale?->nomor_tampil ?? '-',
+            'invoice' => $values['invoice'] ?? $sale?->code ?? '-',
             'outlet' => $values['outlet'] ?? $sale?->outlet?->name ?? '-',
             'kasir' => $values['cashier'] ?? $this->cashierName($sale),
             'barcode' => $product?->code ?? '-',
             'product' => $product?->name ?? '-',
-            'qty' => \App\Support\Qty::normalize($values['qty'] ?? 0),
+            'qty' => (float) ($values['qty'] ?? 0),
             'unit_price' => (float) ($values['unit_price'] ?? 0),
             'rafaksi' => (float) ($values['rafaksi'] ?? 0),
             'subtotal' => (float) ($values['subtotal'] ?? 0),

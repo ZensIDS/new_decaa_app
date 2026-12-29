@@ -12,7 +12,6 @@ use App\Services\CashierSaleService;
 use App\Exports\PenjualanRekapExport;
 use App\Services\OutletLaporanService;
 use App\Services\SaleDeletionService;
-use App\Support\InvoiceNumber;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Maatwebsite\Excel\Facades\Excel;
@@ -38,15 +37,6 @@ class PenjualanController extends Controller
                 'Anda tidak memiliki akses ke penjualan outlet lain.'
             );
         }
-    }
-
-    public function getPenjualan($outlet_id)
-    {
-        $this->authorizeOutlet($outlet_id);
-
-        $penjualans = Penjualan::where('outlet_id', $outlet_id)->get();
-
-        return response()->json($penjualans);
     }
 
     public function getItems($penjualan_id)
@@ -80,11 +70,9 @@ class PenjualanController extends Controller
         return view('penjualan.index', [
             'filter'  => $filter,
             'options' => $filter->options($request->user()),
-            'presets' => PenjualanFilter::isPeriodLocked($request->user())
-                ? ['today' => PenjualanFilter::PRESETS['today']]
-                : PenjualanFilter::PRESETS,
+            'presets' => PenjualanFilter::PRESETS,
             'bound'   => PenjualanFilter::isOutletBound($request->user()),
-            'periodLocked' => PenjualanFilter::isPeriodLocked($request->user()),
+            'dateLocked' => $filter->dateLocked,
         ]);
     }
 
@@ -104,7 +92,7 @@ class PenjualanController extends Controller
         // kolom tabel => [ekspresi urut, tabel join yang dibutuhkan]
         $sortable = [
             1 => ['penjualans.created_at', null],
-            2 => ['COALESCE(penjualans.invoice_number, penjualans.code)', null],
+            2 => ['penjualans.code', null],
             3 => ['users.name', 'users'],
             4 => ['cashier_shifts.name', 'cashier_shifts'],
             6 => [$methodSql, 'payment_methods'],
@@ -158,7 +146,7 @@ class PenjualanController extends Controller
             $aksi = '<a class="btn btn-xs btn-info" href="'.e(route('penjualan.show', $p->id)).'"><i class="fa fa-eye"></i> Show</a> '
                 .'<a class="btn btn-xs btn-warning" href="'.e(route('penjualan.print', $p->id)).'"><i class="fa fa-print"></i> Re-Print</a>';
             if ($canDelete) {
-                $aksi .= ' <form action="'.e(route('penjualan.destroy', $p->id)).'" method="post" style="display:inline;" data-delete-label="penjualan '.e($p->nomor_tampil).'">'
+                $aksi .= ' <form action="'.e(route('penjualan.destroy', $p->id)).'" method="post" style="display:inline;" data-delete-label="penjualan '.e($p->code).'">'
                     .csrf_field().method_field('delete')
                     .'<button type="submit" class="btn btn-xs btn-danger"><i class="fa fa-trash"></i> Hapus</button>'
                     .'</form>';
@@ -167,7 +155,7 @@ class PenjualanController extends Controller
             return [
                 'id'          => $p->id,
                 'tanggal'     => $p->created_at?->format('d/m/Y H:i') ?? '-',
-                'code'        => $p->nomor_tampil,
+                'code'        => $p->code,
                 'customer'    => $p->customer?->name ?? 'Umum',
                 'shift'       => $p->cashierShift?->name ?? '-',
                 'item_count'  => (int) $p->items_count,
@@ -241,18 +229,12 @@ class PenjualanController extends Controller
     {
         // Hanya kasir yang terikat ke satu outlet. Admin/superadmin (pusat) tidak punya
         // outlet sendiri, jadi tidak boleh di-redirect ke outlet kosong.
-        if (in_array(auth()->user()->role, ['kasir', 'staff-outlet'], true) && auth()->user()->outlet_id) {
+        if (auth()->user()->role === 'kasir' && auth()->user()->outlet_id) {
             return redirect()->route('outlet.show', auth()->user()->outlet_id);
         }
 
-        // Langsung masuk ke layar penjualan bila hanya ada satu outlet.
-        $outlets = Outlet::get();
-        if ($outlets->count() === 1) {
-            return redirect()->route('outlet.show', $outlets->first()->id);
-        }
-
         return view('penjualan.create', [
-            'outlets' => $outlets,
+            'outlets' => Outlet::get(),
         ]);
     }
 
@@ -260,11 +242,15 @@ class PenjualanController extends Controller
     {
         // Total, subtotal, diskon, promo, dan kembalian dihitung server dari keranjang
         // (CashierSaleService), jadi tidak diterima dari client. customer_id boleh kosong
-        // (pelanggan Umum). Metode pembayaran selalu default (payment_methods.id = 1), ditentukan server.
+        // (pelanggan Umum).
         $data = $request->validate([
             'outlet_id' => 'nullable|integer|exists:outlets,id',
             'customer_id' => 'nullable|exists:users,id',
             'salesman_id' => 'nullable',
+            'paid_amount' => 'required|numeric|min:0',
+            'payment_method_id' => 'nullable|integer|exists:payment_methods,id',
+            'payment_method_name' => 'nullable|string|max:255',
+            'payment_reference' => 'nullable|string|max:255',
             'voucher_codes' => 'nullable|array',
             'voucher_codes.*' => 'string|max:100',
             'promotion_codes' => 'nullable|array',
@@ -307,48 +293,11 @@ class PenjualanController extends Controller
         $this->authorizeOutlet($penjualan->outlet_id);
 
         // paper=faktur -> faktur penjualan continuous form 9,5 x 11 inch (24,13 x 27,94 cm)
-        // paper=a4     -> nota/invoice A4 (portrait) untuk printer biasa (inkjet/laser)
-        $paper = request('paper');
-
-        // Nomor invoice dibaca dari database (dibuat sekali saat checkout); nota lama jatuh ke `code`.
-        // Tanggal print memakai format + geser tanggal per outlet.
-        $invoiceNumber = $penjualan->nomor_tampil;
-        $printDates = $this->printDates($penjualan);
-
-        if ($paper === 'a4') {
-            return view('penjualan.print-a4', [
-                'penjualan' => $penjualan,
-                'banks' => \App\Models\Bank::orderBy('id')->limit(3)->get(),
-                'invoiceNumber' => $invoiceNumber,
-                'printDates' => $printDates,
-            ]);
-        }
-
-        $view = $paper === 'faktur' ? 'penjualan.print-faktur' : 'penjualan.print';
+        $view = request('paper') === 'faktur' ? 'penjualan.print-faktur' : 'penjualan.print';
 
         return view($view, [
             'penjualan' => $penjualan,
-            'invoiceNumber' => $invoiceNumber,
-            'printDates' => $printDates,
         ]);
-    }
-
-    /** Tanggal untuk print (tanpa jam): invoice, pengiriman, dan tanda tangan, sesuai aturan outlet. */
-    private function printDates(Penjualan $penjualan): array
-    {
-        $outlet = $penjualan->outlet;
-        $at = $penjualan->created_at;
-        $format = $outlet?->print_date_format ?: 'd/m/Y';
-        $invoiceOffset = (int) ($outlet?->print_invoice_date_offset ?? 0);
-        $shipOffset = (int) ($outlet?->print_ship_date_offset ?? 0);
-
-        $invoice = InvoiceNumber::formatPrintDate($at, $format, $invoiceOffset);
-
-        return [
-            'invoice' => $invoice,
-            'ship' => InvoiceNumber::formatPrintDate($at, $format, $shipOffset),
-            'sign' => $invoice, // tanggal tanda tangan ikut Tanggal Invoice
-        ];
     }
 
     // public function edit(Penjualan $penjualan)

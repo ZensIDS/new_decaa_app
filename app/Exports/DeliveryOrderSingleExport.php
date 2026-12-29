@@ -56,7 +56,7 @@ class DeliveryOrderSingleExport implements FromCollection, WithHeadings, WithMap
             $no,
             $formattedCode,
             $item->product->name ?? '',
-            \App\Support\Qty::format($item->qty).($k && $k !== '-' ? " ({$k})" : ''),
+            $item->qty.($k && $k !== '-' ? " ({$k})" : ''),
             $item->product->satuan ?? 'PCS',
         ];
     }

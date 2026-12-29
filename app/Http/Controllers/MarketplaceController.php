@@ -193,16 +193,16 @@ class MarketplaceController extends Controller
                     if ($remainingQty <= 0) {
                         break;
                     }
-                    if (\App\Support\Qty::gte($stock->qty, $remainingQty)) {
-                        $stock->qty = \App\Support\Qty::normalize($stock->qty - $remainingQty);
+                    if ($stock->qty >= $remainingQty) {
+                        $stock->qty -= $remainingQty;
                         $remainingQty = 0;
                     } else {
-                        $remainingQty = \App\Support\Qty::normalize($remainingQty - $stock->qty);
+                        $remainingQty -= $stock->qty;
                         $stock->qty = 0;
                     }
                     $stock->save();
                 }
-                if ($remainingQty > \App\Support\Qty::EPSILON) {
+                if ($remainingQty > 0) {
                     throw new Exception('Insufficient stock quantity for product: '.$item->name);
                 }
                 $penjualanItem = new PenjualanItem([

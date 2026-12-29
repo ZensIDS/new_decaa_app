@@ -9,7 +9,7 @@
         $items = $nota->items;
         $itemCount = $items->sum(fn ($item) => (float) $item->qty);
         $money = fn ($value) => number_format((float) $value, 0, ',', '.');
-        $fmtQty = fn ($q) => \App\Support\Qty::format($q);
+        $fmtQty = fn ($q) => rtrim(rtrim(number_format((float) $q, 2, ',', '.'), '0'), ',');
     @endphp
     <style>
         /* Continuous form 9,5 x 11 inch = 24,13 x 27,94 cm */
@@ -147,6 +147,7 @@
         </div>
         <table class="totals">
             <tr><td class="label">Subtotal</td><td class="value">@currency($nota->subtotal)</td></tr>
+            <tr><td class="label">PPN</td><td class="value">@currency($nota->ppn)</td></tr>
             @if ($nota->diskon > 0)<tr><td class="label">Diskon</td><td class="value">-@currency($nota->diskon)</td></tr>@endif
             <tr class="grand"><td class="label">TOTAL</td><td class="value">@currency($nota->total)</td></tr>
             <tr><td class="label">Dibayar</td><td class="value">@currency($nota->bayar)</td></tr>
@@ -162,7 +163,7 @@
     @if ($nota->footer)
         <div class="footer-msg" style="white-space: pre-line">{{ $nota->footer }}</div>
     @endif
-    <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @harapanbaru.supplier</div>
+    <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @mmccomputerpacitan</div>
 
 </div>{{-- /.sheet --}}
 

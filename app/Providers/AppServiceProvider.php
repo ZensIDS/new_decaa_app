@@ -26,11 +26,6 @@ class AppServiceProvider extends ServiceProvider
             return "Rp. <?php echo number_format($expression,0,',','.'); ?>";
         });
 
-        // @qty($value) -> qty dengan format Indonesia: 2 -> "2", 1.25 -> "1,25" (lihat App\Support\Qty)
-        Blade::directive('qty', function ($expression) {
-            return "<?php echo \\App\\Support\\Qty::format($expression); ?>";
-        });
-
         View::composer('layouts.market.header', function ($view) {
             $view->with('categories', \App\Models\Category::get());
         });
@@ -68,16 +63,18 @@ class AppServiceProvider extends ServiceProvider
                     ->withSum('stocks as stock_qty', 'qty') // stok fisik gudang = SUM(stocks.qty)
                     ->get()
                     ->map(function ($product) use ($activeAdjs) {
-                        $current = \App\Support\Qty::normalize($product->stock_qty ?? 0);
+                        $current = (int) ($product->stock_qty ?? 0);
                         $adj = $activeAdjs->get($product->id);
-                        $product->effective_min_qty = \App\Models\Product::applyMinAdjustment($product->min_stock, $adj?->adjustment_percentage);
+                        $product->effective_min_qty = $adj
+                            ? (int) ceil($product->min_stock * (1 + $adj->adjustment_percentage / 100))
+                            : (int) $product->min_stock;
                         $product->stock_qty = $current;
 
                         return $product;
                     });
 
                 $lowStockProducts = $lowStockCandidates
-                    ->filter(fn ($product) => \App\Support\Qty::lte($product->stock_qty, $product->effective_min_qty))
+                    ->filter(fn ($product) => $product->stock_qty <= $product->effective_min_qty)
                     ->sortBy('name')
                     ->values();
 

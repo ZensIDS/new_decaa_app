@@ -7,7 +7,6 @@ use App\Models\OwnerStock;
 use App\Models\Penjualan;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\Support\Qty;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -39,7 +38,7 @@ class SaleDeletionService
 
             if ($sale->refundPenjualans()->exists()) {
                 throw new RuntimeException(
-                    "Nota {$sale->nomor_tampil} punya retur/ganti barang sehingga stoknya tidak bisa dibalik otomatis. "
+                    "Nota {$sale->code} punya retur/ganti barang sehingga stoknya tidak bisa dibalik otomatis. "
                     .'Tolak permintaan ini dan koreksi lewat Stock Opname, atau hubungi pengembang.'
                 );
             }
@@ -53,7 +52,7 @@ class SaleDeletionService
         });
     }
 
-    /** @return array<int, array{owner_stock_id:int, product_id:int, qty:float}> */
+    /** @return array<int, array{owner_stock_id:int, product_id:int, qty:int}> */
     private function restoreStock(Penjualan $sale, ?User $by): array
     {
         // Sumber kebenaran = ledger toko: yang keluar dikurangi yang sudah pernah dikembalikan
@@ -65,7 +64,7 @@ class SaleDeletionService
             ->selectRaw('owner_stock_id, product_id, SUM(qty_out) - SUM(qty_in) AS net')
             ->groupBy('owner_stock_id', 'product_id')
             ->get()
-            ->map(fn ($r) => ['owner_stock_id' => (int) $r->owner_stock_id, 'product_id' => (int) $r->product_id, 'qty' => Qty::normalize($r->net)]);
+            ->map(fn ($r) => ['owner_stock_id' => (int) $r->owner_stock_id, 'product_id' => (int) $r->product_id, 'qty' => (int) $r->net]);
 
         // Nota lama tanpa movement: pakai item nota.
         if ($rows->isEmpty()) {
@@ -73,12 +72,12 @@ class SaleDeletionService
                 ->whereNotNull('owner_stock_id')
                 ->get()
                 ->groupBy('owner_stock_id')
-                ->map(fn ($g, $id) => ['owner_stock_id' => (int) $id, 'product_id' => (int) $g->first()->product_id, 'qty' => Qty::normalize($g->sum('qty'))])
+                ->map(fn ($g, $id) => ['owner_stock_id' => (int) $id, 'product_id' => (int) $g->first()->product_id, 'qty' => (int) $g->sum('qty')])
                 ->values();
         }
 
         $done = [];
-        foreach ($rows->filter(fn ($row) => ! Qty::lte($row['qty'], 0)) as $row) {
+        foreach ($rows->where('qty', '>', 0) as $row) {
             $ownerStock = OwnerStock::withTrashed()->find($row['owner_stock_id']);
             if (! $ownerStock || $ownerStock->trashed()) {
                 throw new RuntimeException("Batch stok outlet #{$row['owner_stock_id']} sudah tidak ada, stok tidak bisa dikembalikan.");
@@ -90,7 +89,7 @@ class SaleDeletionService
                 Penjualan::class,
                 $sale->id,
                 $by,
-                "Pembatalan penjualan {$sale->nomor_tampil} (dihapus)"
+                "Pembatalan penjualan {$sale->code} (dihapus)"
             );
             $done[] = $row;
         }
@@ -148,7 +147,7 @@ class SaleDeletionService
                 ->causedBy($by)
                 ->performedOn($sale)
                 ->withProperties([
-                    'code' => $sale->nomor_tampil,
+                    'code' => $sale->code,
                     'grand_total' => (float) $sale->grand_total,
                     'stok_dikembalikan' => $restored,
                     'closing_kasir' => $sessionChange,

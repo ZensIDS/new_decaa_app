@@ -121,8 +121,9 @@ class ProductController extends Controller
                 },
             ];
 
-            // Kategori juga dipakai layar kasir (mode compact).
-            $relations['category'] = fn ($query) => $query->select('categories.id', 'categories.name');
+            if (! $compact) {
+                $relations['category'] = 'category:id,name';
+            }
 
             if ($outletId) {
                 // Cashier searches only need stock owned by this outlet. Do not
@@ -163,8 +164,6 @@ class ProductController extends Controller
                     'products.code',
                     'products.harga_beli',
                     'products.harga_jual',
-                    'products.satuan',
-                    'products.category_id',
                     'products.pic',
                     'products.is_serialized',
                     'products.created_at',
@@ -184,15 +183,14 @@ class ProductController extends Controller
             // stock_qty (SUM qty), reserved_stock_qty (SUM qty_reserved), owner_stock_qty (SUM owner_stocks.qty)
             // -> sumber angka yang sama dengan menu Stok, Dashboard, dan Laporan
             ->withStockTotals()
+            ->withSum([
+                'stockPembelians as approved_stock_pembelians_qty' => function ($query) {
+                    $query->whereHas('pembelian', fn($pembelian) => $pembelian->where('owner_approval_status', 'approved'));
+                },
+            ], 'qty')
             ->orderBy('code')
             ->paginate(10)
             ->withQueryString();
-
-        // Harga Beli di index = HPP terbaru (batch terbaru semua outlet), sama dengan preview kalkulator harga jual.
-        $latestHpp = app(\App\Services\LatestHpp::class)->forProductsAllOutlets($products->getCollection()->pluck('id'));
-        $products->getCollection()->each(function ($product) use ($latestHpp) {
-            $product->setAttribute('harga_beli_terbaru', $latestHpp[$product->id] ?? (float) $product->harga_beli);
-        });
 
         // Sama seperti tombol lama di dashboard (admin-gudang & superadmin) + admin pusat (= superadmin).
         $canAdjustMinStock = (bool) $request->user()?->canAccess('admin-gudang');
@@ -244,8 +242,10 @@ class ProductController extends Controller
                 $adj = $activeAdjustments->get($p->id)?->first();
                 $p->active_from   = $adj?->active_from;
                 $p->active_until  = $adj?->active_until;
-                $p->current_stock = \App\Support\Qty::normalize($p->stocks_sum_qty ?? 0);
-                $p->effective_min = \App\Models\Product::applyMinAdjustment($p->min_stock, $adj?->adjustment_percentage);
+                $p->current_stock = (int) ($p->stocks_sum_qty ?? 0);
+                $p->effective_min = $adj
+                    ? (int) ceil($p->min_stock * (1 + $adj->adjustment_percentage / 100))
+                    : (int) $p->min_stock;
 
                 return $p;
             });
@@ -324,8 +324,7 @@ class ProductController extends Controller
     public function update(ProductRequest $request, Product $product)
     {
         $data = $request->validated();
-        // Status produk disembunyikan di form: catatan lama jangan terhapus bila status tidak ikut dikirim.
-        if (array_key_exists('status_produk', $data) && $data['status_produk'] !== 'tambahan_diskon') {
+        if (($data['status_produk'] ?? 'sudah') !== 'tambahan_diskon') {
             $data['status_produk_note'] = null;
         }
         if ($request->hasFile('pic')) {

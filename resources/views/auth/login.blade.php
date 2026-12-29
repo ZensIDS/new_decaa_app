@@ -15,7 +15,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#0f1226">
+    <meta name="theme-color" content="#4f46e5">
     <title>{{ $appName }} — Masuk</title>
     <link rel="icon" href="{{ $companyLogo }}" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,63 +25,36 @@
         :root {
             --brand: #4f46e5;
             --brand-2: #7c3aed;
-            --ink: #0f172a;
-            --muted: #64748b;
-            --line: #e2e8f0;
+            --ink: #111827;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+            --bg: #f5f6fb;
             --danger: #dc2626;
-            --night: #0f1226;
         }
         * { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; }
         body {
-            margin: 0; min-height: 100vh; min-height: 100dvh;
-            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+            margin: 0; min-height: 100vh;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             font-size: 16px; line-height: 1.5; color: var(--ink);
-            background: var(--night);
+            background:
+                radial-gradient(900px 500px at 12% -10%, rgba(99,102,241,.18), transparent 60%),
+                radial-gradient(800px 500px at 100% 110%, rgba(124,58,237,.16), transparent 60%),
+                var(--bg);
             -webkit-font-smoothing: antialiased;
-            overflow-x: hidden;
         }
 
-        /* ---------- Latar: cahaya lembut + titik halus ---------- */
-        .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-        .bg::before {
-            content: ""; position: absolute; inset: 0;
-            background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);
-            background-size: 26px 26px;
-            -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
-                    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
-        }
-        .orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .55; will-change: transform; }
-        .orb.a { width: 520px; height: 520px; left: -140px; top: -160px; background: #4f46e5; animation: drift-a 22s ease-in-out infinite alternate; }
-        .orb.b { width: 460px; height: 460px; right: -120px; bottom: -140px; background: #7c3aed; animation: drift-b 26s ease-in-out infinite alternate; }
-        .orb.c { width: 320px; height: 320px; right: 18%; top: -120px; background: #0ea5e9; opacity: .28; animation: drift-a 30s ease-in-out infinite alternate-reverse; }
-        @keyframes drift-a { to { transform: translate(90px, 70px) scale(1.12); } }
-        @keyframes drift-b { to { transform: translate(-80px, -60px) scale(1.1); } }
-
-        /* ---------- Kartu login ---------- */
-        .main {
-            position: relative; z-index: 1;
-            min-height: 100vh; min-height: 100dvh;
-            display: flex; align-items: center; justify-content: center;
-            padding: 24px 20px;
-        }
+        /* ---------- Form ---------- */
+        .main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 20px; gap: 24px; }
+        .mobile-logo { display: flex; justify-content: center; }
+        .mobile-logo img { max-height: 64px; max-width: 240px; display: block; }
         .card {
-            width: 100%; max-width: 410px; padding: 38px 32px 34px;
-            background: rgba(255,255,255,.96);
-            border-radius: 28px;
-            box-shadow:
-                0 0 0 1px rgba(255,255,255,.35),
-                0 40px 80px -24px rgba(0,0,0,.6),
-                0 0 90px -20px rgba(99,102,241,.55);
-            animation: rise .6s cubic-bezier(.2,.8,.2,1) both;
+            width: 100%; max-width: 420px; padding: 34px 30px;
+            background: #fff; border-radius: 24px; border: 1px solid #eceef5;
+            box-shadow: 0 20px 50px -20px rgba(49,46,129,.25);
         }
-        @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
-
-        .logo { display: flex; justify-content: center; margin-bottom: 22px; }
-        .logo img { max-height: 56px; max-width: 200px; display: block; object-fit: contain; }
-
-        .card h1 { margin: 0 0 6px; text-align: center; font-size: 25px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
-        .card .sub { margin: 0 0 28px; text-align: center; color: var(--muted); font-size: 14.5px; }
+        .card h1 { margin: 0 0 6px; text-align: center; font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
+        .card .sub { margin: 0 0 26px; text-align: center; color: var(--muted); font-size: 15px; }
 
         .alert {
             display: flex; gap: 10px; align-items: flex-start; margin-bottom: 18px;
@@ -90,21 +63,21 @@
         .alert svg { flex: none; margin-top: 2px; }
         .alert.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
 
-        .field { margin-bottom: 16px; }
-        .field label.lbl { display: block; margin-bottom: 7px; font-size: 13.5px; font-weight: 600; color: #334155; }
+        .field { margin-bottom: 18px; }
+        .field label.lbl { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
         .control { position: relative; display: block; }
         .control > svg.lead-ico {
             position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
-            color: #94a3b8; pointer-events: none; transition: color .15s;
+            color: #9ca3af; pointer-events: none; transition: color .15s;
         }
         .control input[type="text"], .control input[type="password"] {
             width: 100%; height: 52px; padding: 0 16px 0 46px;
             font: inherit; font-size: 16px; color: var(--ink);
-            background: #f8fafc; border: 1.5px solid var(--line); border-radius: 14px;
+            background: #f9fafb; border: 1.5px solid var(--line); border-radius: 14px;
             transition: border-color .15s, box-shadow .15s, background-color .15s;
         }
-        .control input::placeholder { color: #94a3b8; }
-        .control input:hover { border-color: #cbd5e1; }
+        .control input::placeholder { color: #9ca3af; }
+        .control input:hover { border-color: #d1d5db; }
         .control input:focus { outline: none; background: #fff; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(79,70,229,.14); }
         .control:focus-within > svg.lead-ico { color: var(--brand); }
         .control.has-toggle input { padding-right: 52px; }
@@ -115,19 +88,19 @@
         .pw-toggle {
             position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
             width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
-            color: #64748b; background: transparent; border: 0; border-radius: 10px; cursor: pointer;
+            color: #6b7280; background: transparent; border: 0; border-radius: 10px; cursor: pointer;
         }
-        .pw-toggle:hover { background: #f1f5f9; color: var(--ink); }
+        .pw-toggle:hover { background: #f3f4f6; color: var(--ink); }
         .pw-toggle:focus-visible { outline: 3px solid rgba(79,70,229,.45); outline-offset: 0; }
         .pw-toggle .off { display: none; }
         .pw-toggle[aria-pressed="true"] .on { display: none; }
         .pw-toggle[aria-pressed="true"] .off { display: block; }
 
-        .remember { position: relative; display: flex; align-items: center; gap: 10px; margin: 4px 0 22px; min-height: 36px; cursor: pointer; font-size: 14.5px; color: #475569; user-select: none; }
+        .remember { position: relative; display: flex; align-items: center; gap: 10px; margin: 2px 0 22px; min-height: 36px; cursor: pointer; font-size: 15px; user-select: none; }
         .remember input { position: absolute; opacity: 0; width: 22px; height: 22px; margin: 0; left: 0; }
         .remember .box {
             flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
-            border: 1.5px solid #cbd5e1; border-radius: 7px; background: #fff; color: transparent;
+            border: 1.5px solid #d1d5db; border-radius: 7px; background: #fff; color: transparent;
             transition: background-color .15s, border-color .15s, color .15s;
         }
         .remember input:checked + .box { background: var(--brand); border-color: var(--brand); color: #fff; }
@@ -137,10 +110,10 @@
             position: relative; width: 100%; height: 54px; border: 0; border-radius: 14px; cursor: pointer;
             font: inherit; font-size: 16px; font-weight: 700; color: #fff;
             background: linear-gradient(135deg, var(--brand), var(--brand-2));
-            box-shadow: 0 14px 26px -12px rgba(79,70,229,.8);
+            box-shadow: 0 12px 24px -10px rgba(79,70,229,.7);
             transition: transform .12s, box-shadow .15s, filter .15s;
         }
-        .btn-masuk:hover { filter: brightness(1.07); box-shadow: 0 16px 30px -12px rgba(79,70,229,.9); }
+        .btn-masuk:hover { filter: brightness(1.05); box-shadow: 0 14px 28px -10px rgba(79,70,229,.8); }
         .btn-masuk:active { transform: translateY(1px); }
         .btn-masuk:focus-visible { outline: 3px solid rgba(79,70,229,.5); outline-offset: 3px; }
         .btn-masuk .spin {
@@ -152,23 +125,19 @@
         .btn-masuk.loading .spin { display: inline-block; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        @media (max-width: 400px) { .card { padding: 30px 20px 26px; border-radius: 24px; } }
+        .card .legal { margin: 22px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+        @media (max-width: 380px) { .card { padding: 26px 18px; } }
         @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after { transition: none !important; animation: none !important; }
+            * { transition: none !important; animation-duration: .01ms !important; }
         }
     </style>
 </head>
 <body>
-    <div class="bg" aria-hidden="true">
-        <span class="orb a"></span>
-        <span class="orb b"></span>
-        <span class="orb c"></span>
-    </div>
-
     <main class="main">
-        <div class="card">
-            <div class="logo"><img src="{{ $companyLogo }}" alt="{{ $appName }}" onerror="this.parentNode.style.display='none'"></div>
+        <div class="mobile-logo"><img src="{{ $companyLogo }}" alt="{{ $appName }}"></div>
 
+        <div class="card">
             <h1>Selamat datang kembali</h1>
             <p class="sub">Masuk ke akun Anda untuk melanjutkan.</p>
 
@@ -183,7 +152,7 @@
                 @csrf
 
                 <div class="field {{ $errors->has('loginname') ? 'err' : '' }}">
-                    <label class="lbl" for="loginname">Email</label>
+                    <label class="lbl" for="loginname">Email, no. telepon, atau username</label>
                     <span class="control">
                         <svg class="lead-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         <input type="text" id="loginname" name="loginname" value="{{ old('loginname') }}"
@@ -224,6 +193,8 @@
                     <span class="spin" aria-hidden="true"></span><span class="txt">Masuk</span>
                 </button>
             </form>
+
+            <p class="legal">Warehouse Management System</p>
         </div>
     </main>
 

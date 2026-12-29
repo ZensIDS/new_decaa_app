@@ -13,10 +13,6 @@ class RequestOrderNote extends Model
         'nama_pj',
     ];
 
-    protected $casts = [
-        'qty' => 'float',
-    ];
-
     public function requestOrder()
     {
         return $this->belongsTo(RequestOrder::class);

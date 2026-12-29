@@ -1,11 +1,18 @@
 {
+  "resources/js/pos.css": {
+    "file": "assets/pos-5d71ff93.css",
+    "src": "resources/js/pos.css"
+  },
   "resources/js/pos.js": {
-    "file": "assets/pos-e2c33696.js",
+    "css": [
+      "assets/pos-5d71ff93.css"
+    ],
+    "file": "assets/pos-d3c5f4a9.js",
     "isEntry": true,
     "src": "resources/js/pos.js"
   },
   "resources/js/site.js": {
-    "file": "assets/site-c5c27c4f.js",
+    "file": "assets/site-76f90003.js",
     "isEntry": true,
     "src": "resources/js/site.js"
   },

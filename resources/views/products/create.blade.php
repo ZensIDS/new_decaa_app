@@ -26,8 +26,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            {{-- DISEMBUNYIKAN (Warna): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label for="">Warna</label>
                                 <input type="text" class="form-control" name="warna" value="{{ old('warna') }}"
@@ -38,7 +36,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
                             <div class="col-md-6 form-group">
                                 <label for="">Barcode</label>
                                 <input type="text" class="form-control" name="code" value="{{ old('code') }}"
@@ -49,8 +46,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            {{-- DISEMBUNYIKAN (Ukuran): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label for="">Ukuran</label>
                                 <input type="text" class="form-control" name="ukuran" value="{{ old('ukuran') }}"
@@ -61,7 +56,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
                             <!-- Satuan Besar (Konversi) -->
                             <div class="col-md-6 form-group">
                                 <label for="">Satuan Besar </label>
@@ -71,8 +65,6 @@
                                     <div class="invalid-feedback text-danger">{{ $message }}</div>
                                 @enderror
                             </div>
-                            {{-- DISEMBUNYIKAN (Brand): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label for="">Brand</label>
                                 <input type="text" class="form-control" name="brand" value="{{ old('brand') }}"
@@ -83,7 +75,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
                             <!-- Satuan -->
                             <div class="col-md-6 form-group">
                                 <label for="">Satuan</label>
@@ -95,38 +86,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            <!-- Qty desimal -->
-                            <div class="col-md-6 form-group">
-                                <label for="">Qty Desimal</label>
-                                <div>
-                                    <input type="hidden" name="qty_desimal" value="0">
-                                    <label style="font-weight: normal;">
-                                        <input type="checkbox" name="qty_desimal" value="1" id="qty-desimal-checkbox"
-                                            {{ old('qty_desimal', false) ? 'checked' : '' }}>
-                                        Boleh qty pecahan (mis. 1,25 kg)
-                                    </label>
-                                </div>
-                                <small class="text-muted">Centang untuk barang timbangan/curah (kg, gram, liter, ml). Barang satuan (pcs, dus) biarkan tidak dicentang.</small>
-                                @error('qty_desimal')
-                                    <div class="invalid-feedback text-danger">{{ $message }}</div>
-                                @enderror
-                                <script>
-                                    (function () {
-                                        var satuan = document.querySelector('input[name="satuan"]');
-                                        var box = document.getElementById('qty-desimal-checkbox');
-                                        if (!satuan || !box) return;
-                                        var units = ['kg', 'kilo', 'kilogram', 'gram', 'gr', 'g', 'liter', 'ltr', 'l', 'ml', 'mililiter'];
-                                        var touched = false;
-                                        box.addEventListener('change', function () { touched = true; });
-                                        satuan.addEventListener('input', function () {
-                                            if (touched) return;
-                                            box.checked = units.indexOf(satuan.value.trim().toLowerCase()) !== -1;
-                                        });
-                                    })();
-                                </script>
-                            </div>
-                            {{-- DISEMBUNYIKAN (Model): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label for="">Model</label>
                                 <input type="text" class="form-control" name="model" value="{{ old('model') }}"
@@ -137,7 +96,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
                             <div class="col-md-6 form-group">
                                 <label for="">Isi Konversi <small class="text-danger">(Contoh: 1 karton = 12 pcs)</small></label>
                                 <input type="text" class="form-control integer-only-input" name="konversi_qty"
@@ -147,8 +105,6 @@
                                     <div class="invalid-feedback text-danger">{{ $message }}</div>
                                 @enderror
                             </div>
-                            {{-- DISEMBUNYIKAN (Harga Beli): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label for="">Harga Beli</label>
                                 <div class="input-group">
@@ -162,7 +118,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
                             <div class="col-md-6 form-group">
                                 <label>Category</label>
                                 <select class="form-control select2" name="category_id" data-placeholder="Pilih Category"
@@ -193,8 +148,6 @@
                                 {{-- @enderror --}}
                             {{-- </div> --}}
                             <!-- Lokasi -->
-                            {{-- DISEMBUNYIKAN (Lokasi): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label for="">Lokasi</label>
                                 <input type="text" class="form-control" name="lokasi"
@@ -206,7 +159,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
                             <!-- Multiple Select Supplier -->
                             <div class="col-md-6 form-group">
                                 <label>Supplier</label>
@@ -231,13 +183,10 @@
                                 @enderror
                             </div>
                             <!-- Minimum Stock -->
-                            {{-- DISEMBUNYIKAN (Minimum Stock): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label for="">Minimum Stock</label>
-                                <input type="text" class="form-control" name="min_stock" inputmode="decimal"
-                                    oninput="this.value = this.value.replace(/[^0-9.,]/g, '')"
-                                    value="{{ old('min_stock', \App\Support\Qty::format($product->min_stock ?? 0)) }}"
+                                <input type="text" class="form-control integer-only-input" name="min_stock"
+                                    value="{{ old('min_stock', $product->min_stock ?? 0) }}" min="0"
                                     placeholder="0">
                                 @error('min_stock')
                                     <div class="invalid-feedback text-danger">
@@ -245,10 +194,7 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
 
-                            {{-- DISEMBUNYIKAN (Status Produk): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group">
                                 <label>Status Produk</label>
                                 <select class="form-control" name="status_produk" id="status-produk-select">
@@ -265,10 +211,7 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
 
-                            {{-- DISEMBUNYIKAN (Catatan Status): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                            @if (false)
                             <div class="col-md-6 form-group" id="status-note-group" style="display:none;">
                                 <label>Catatan Status</label>
                                 <div class="input-group">
@@ -291,7 +234,6 @@
                                     </div>
                                 @enderror
                             </div>
-                            @endif
                         </div><!-- /.box-body -->
 
                         <div class="box-footer">
@@ -300,8 +242,6 @@
                         </div>
                     </form>
 
-                    {{-- DISEMBUNYIKAN (MODAL): ubah @if (false) jadi @if (true) untuk menampilkan lagi --}}
-                    @if (false)
                     <div class="modal fade" id="statusProdukModal" tabindex="-1" role="dialog" aria-hidden="true">
                         <div class="modal-dialog modal-sm" role="document">
                             <div class="modal-content">
@@ -324,7 +264,6 @@
                             </div>
                         </div>
                     </div>
-                    @endif
                 </div><!-- /.box -->
             </div>
         </div>

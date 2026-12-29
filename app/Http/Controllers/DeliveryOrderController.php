@@ -9,7 +9,6 @@ use App\Models\OwnerStock;
 use App\Models\PickingList;
 use App\Models\StockMovement;
 use App\Services\OutletStockService;
-use App\Support\Qty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -303,30 +302,22 @@ class DeliveryOrderController extends Controller
             }
 
             foreach ($deliveryOrder->items as $item) {
-                // Qty kirim boleh koma ("1,25"); kosong = kirim semua yang sudah di-pick.
-                $qtySent = Qty::normalize(max(0, Qty::parse($itemData[$item->id]['qty_sent'] ?? null) ?? (float) $item->qty));
+                $qtySent = max(0, (int) ($itemData[$item->id]['qty_sent'] ?? $item->qty));
                 $stock   = $item->stock;
 
-                if (! $item->product?->allowsDecimalQty() && ! Qty::isWhole($qtySent)) {
-                    throw new \Exception("Qty kirim untuk SKU {$stock->sku} harus bilangan bulat (produk ini tidak boleh qty desimal).");
-                }
-                if (Qty::hasTooManyDecimals($qtySent)) {
-                    throw new \Exception("Qty kirim untuk SKU {$stock->sku} maksimal 3 angka di belakang koma.");
-                }
-
                 // Qty kirim tidak boleh melebihi qty yang sudah di-pick (dan sudah dipotong dari gudang)
-                if (! Qty::gte($item->qty, $qtySent)) {
-                    throw new \Exception("Qty kirim untuk SKU {$stock->sku} (" . Qty::format($qtySent) . ") melebihi qty picking (" . Qty::format($item->qty) . ").");
+                if ($qtySent > (int) $item->qty) {
+                    throw new \Exception("Qty kirim untuk SKU {$stock->sku} ({$qtySent}) melebihi qty picking ({$item->qty}).");
                 }
 
                 $item->update(['qty_sent' => $qtySent]);
 
                 // Sisa yang tidak jadi dikirim sudah terlanjur dipotong dari gudang saat picking
                 // selesai (completeAndShip). Kembalikan ke stok gudang supaya stok fisik tetap benar.
-                $qtyReturned = Qty::normalize((float) $item->qty - $qtySent);
-                if (! Qty::lte($qtyReturned, 0)) {
+                $qtyReturned = (int) $item->qty - $qtySent;
+                if ($qtyReturned > 0) {
                     $lockedStock = \App\Models\Stock::lockForUpdate()->find($stock->id);
-                    $lockedStock->qty = Qty::normalize((float) $lockedStock->qty + $qtyReturned);
+                    $lockedStock->qty = (int) $lockedStock->qty + $qtyReturned;
                     $lockedStock->save();
 
                     StockMovement::create([
@@ -337,7 +328,7 @@ class DeliveryOrderController extends Controller
                         'reference_id'   => $deliveryOrder->id,
                         'qty_in'         => $qtyReturned,
                         'qty_out'        => 0,
-                        'balance'        => Qty::normalize($item->product->stocks()->sum('qty')),
+                        'balance'        => $item->product->stocks()->sum('qty'),
                         'notes'          => "Sisa pengiriman dikembalikan ke gudang ({$deliveryOrder->code}) - SKU: {$stock->sku}",
                     ]);
                 }
@@ -345,7 +336,7 @@ class DeliveryOrderController extends Controller
                 // DIHAPUS: $stock->allocate($qtySent);
                 // Stock sudah dialokasikan di completeAndShip() saat picking selesai
 
-                if (Qty::lte($qtySent, 0)) {
+                if ($qtySent === 0) {
                     continue; // tidak ada yang dikirim: tidak buat owner stock / movement keluar
                 }
 
@@ -379,7 +370,7 @@ class DeliveryOrderController extends Controller
                     'reference_type' => DeliveryOrder::class,
                     'reference_id'   => $deliveryOrder->id,
                     'qty_out'        => $qtySent,
-                    'balance'        => Qty::normalize($item->product->stocks()->sum('qty')),
+                    'balance'        => $item->product->stocks()->sum('qty'),
                     'notes'          => "Delivery to {$deliveryOrder->owner->name} - SKU: {$stock->sku}",
                 ]);
             }

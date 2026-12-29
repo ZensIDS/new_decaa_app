@@ -1,53 +1,46 @@
 {{-- Blok Gudang (stok, pending order, stok kurang, deadline PO). Dipisah dari dashboard utama (Tahap 3.5). --}}
         <!-- Baris 1: STAT CARDS -->
         <div class="row">
-            <div class="col-md-6">
-                <div class="small-box bg-aqua">
-                    <div class="inner">
-                        <h3>@qty($totalStock)</h3>
-                        <p>Total Stok Gudang</p>
-                    </div>
-                    <div class="icon"><i class="fa fa-cubes"></i></div>
-                    <a href="{{ route('stock.index') }}" class="small-box-footer">
-                        Lihat Detail <i class="fa fa-arrow-circle-right"></i>
-                    </a>
-                </div>
+            <div class="col-lg-3 col-sm-6">
+                <a href="{{ route('stock.index') }}" class="stat">
+                    <span class="stat-ico t-indigo"><i class="fa fa-cubes"></i></span>
+                    <span class="stat-body">
+                        <span class="stat-val">{{ number_format($totalStock) }}</span>
+                        <span class="stat-lbl">Total Stok Gudang</span>
+                    </span>
+                    <i class="fa fa-angle-right stat-go"></i>
+                </a>
             </div>
-            <div class="col-md-6">
-                <div class="small-box bg-yellow">
-                    <div class="inner">
-                        <h3>{{ number_format($pendingOrdersCount) }}</h3>
-                        <p>Pending Order</p>
-                    </div>
-                    <div class="icon"><i class="fa fa-clock-o"></i></div>
-                    <a href="{{ route('request-orders.index') }}" class="small-box-footer">
-                        Lihat Detail <i class="fa fa-arrow-circle-right"></i>
-                    </a>
-                </div>
+            <div class="col-lg-3 col-sm-6">
+                <a href="{{ route('request-orders.index') }}" class="stat">
+                    <span class="stat-ico t-amber"><i class="fa fa-clock-o"></i></span>
+                    <span class="stat-body">
+                        <span class="stat-val">{{ number_format($pendingOrdersCount) }}</span>
+                        <span class="stat-lbl">Pending Order</span>
+                    </span>
+                    <i class="fa fa-angle-right stat-go"></i>
+                </a>
             </div>
-            <div class="col-md-6">
-                <div class="small-box bg-green">
-                    <div class="inner">
-                        <h3>{{ number_format($deliveredCount) }}</h3>
-                        <p>Order Terkirim</p>
-                    </div>
-                    <div class="icon"><i class="fa fa-truck"></i></div>
-                    <a href="{{ route('delivery-orders.index') }}" class="small-box-footer">
-                        Lihat Detail <i class="fa fa-arrow-circle-right"></i>
-                    </a>
-                </div>
+            <div class="col-lg-3 col-sm-6">
+                <a href="{{ route('delivery-orders.index') }}" class="stat">
+                    <span class="stat-ico t-green"><i class="fa fa-truck"></i></span>
+                    <span class="stat-body">
+                        <span class="stat-val">{{ number_format($deliveredCount) }}</span>
+                        <span class="stat-lbl">Order Terkirim</span>
+                    </span>
+                    <i class="fa fa-angle-right stat-go"></i>
+                </a>
             </div>
-            <div class="col-md-6">
-                <div class="small-box bg-red">
-                    <div class="inner">
-                        <h3>{{ number_format($lowStockCount) }}</h3>
-                        <p>Stok Kurang</p>
-                    </div>
-                    <div class="icon"><i class="fa fa-warning"></i></div>
-                    <a href="#widgetLowStock" class="small-box-footer">
-                        Lihat Detail <i class="fa fa-arrow-circle-right"></i>
-                    </a>
-                </div>
+            <div class="col-lg-3 col-sm-6">
+                {{-- href="#widgetLowStock" dipakai script di index.blade.php untuk membuka blok gudang lalu scroll --}}
+                <a href="#widgetLowStock" class="stat">
+                    <span class="stat-ico t-red"><i class="fa fa-warning"></i></span>
+                    <span class="stat-body">
+                        <span class="stat-val">{{ number_format($lowStockCount) }}</span>
+                        <span class="stat-lbl">Stok Kurang</span>
+                    </span>
+                    <i class="fa fa-angle-right stat-go"></i>
+                </a>
             </div>
         </div>
         <!-- END Baris 1 -->
@@ -153,7 +146,7 @@
                                     <tr>
                                         <td><small>{{ $p->code }}</small></td>
                                         <td>{{ $p->name }}</td>
-                                        <td class="text-center">@qty($p->stocks_sum_qty ?? 0)</td>
+                                        <td class="text-center">{{ (int)($p->stocks_sum_qty ?? 0) }}</td>
                                         <td class="text-center"><span class="label label-default"><i class="fa fa-minus-circle"></i> Tidak Aktif</span></td>
                                     </tr>
                                 @empty
@@ -233,20 +226,20 @@
                             </thead>
                             <tbody>
                                 @forelse($lowVelocityProducts as $p)
-                                    <tr class="{{ \App\Support\Qty::lte($p->current_stock, 0) ? 'danger' : 'warning' }}">
+                                    <tr class="{{ $p->current_stock === 0 ? 'danger' : 'warning' }}">
                                         <td>
                                             <strong>{{ $p->name }}</strong>
                                             <br><small class="text-muted">{{ $p->code }}</small>
                                         </td>
-                                        <td class="text-center">@qty($p->current_stock)</td>
+                                        <td class="text-center">{{ $p->current_stock }}</td>
                                         <td class="text-center">
-                                            @qty($p->effective_min)
+                                            {{ $p->effective_min }}
                                             @if($p->adjustment_percentage > 0)
                                                 <br><small class="text-info">+{{ $p->adjustment_percentage }}%</small>
                                             @endif
                                         </td>
                                         <td class="text-center">
-                                            <span class="label label-danger">-@qty($p->deficit)</span>
+                                            <span class="label label-danger">-{{ $p->deficit }}</span>
                                         </td>
                                     </tr>
                                 @empty
@@ -296,7 +289,7 @@
                                         <td>{{ $stock->product?->name ?? '—' }}</td>
                                         <td>{{ $stock->product?->code ?? '—' }}</td>
                                         <td>{{ $stock->batch_number ?? $stock->sku ?? '—' }}</td>
-                                        <td class="text-center">@qty($stock->qty)</td>
+                                        <td class="text-center">{{ $stock->qty }}</td>
                                         <td>{{ \Carbon\Carbon::parse($stock->expired_at)->format('d M Y') }}</td>
                                         <td class="text-center">
                                             @if($daysLeft <= 7)

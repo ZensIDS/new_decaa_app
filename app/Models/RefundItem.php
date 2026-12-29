@@ -16,10 +16,6 @@ class RefundItem extends Model
         'alasan',
     ];
 
-    protected $casts = [
-        'qty' => 'float',
-    ];
-
     public function refund()
     {
         return $this->belongsTo(Refund::class);

@@ -38,7 +38,21 @@ class PenjualanFilter
     /** Peran yang hanya boleh melihat outlet sendiri. */
     public const OUTLET_BOUND_ROLES = ['staff-outlet', 'kasir'];
 
+    /**
+     * Peran yang periodenya DIKUNCI hanya hari ini (kasir). Dipaksa di server:
+     * preset / tanggal dari URL atau AJAX diabaikan. Terpisah dari OUTLET_BOUND_ROLES.
+     */
+    public const DATE_LOCKED_ROLES = ['kasir'];
+
+    /**
+     * Peran yang pada filter "Akun kasir" hanya boleh memilih akunnya sendiri (kasir).
+     * Dipaksa di server: kasir_id akun lain ditolak 403; dropdown hanya memuat akun sendiri.
+     */
+    public const OWN_ACCOUNT_ROLES = ['kasir'];
+
     public string $preset = 'today';
+    /** true = periode terkunci hari ini (tidak bisa diubah oleh user ini). */
+    public bool $dateLocked = false;
     public Carbon $start;
     public Carbon $end;
     public ?int $outletId = null;
@@ -49,28 +63,48 @@ class PenjualanFilter
     public string $status = 'all';
     public string $search = '';
 
-    /** Admin Pusat: periode dikunci HARI INI (tidak bisa diganti lewat UI maupun parameter URL). */
-    public static function isPeriodLocked(?User $user): bool
-    {
-        return $user && $user->hasPeriodLock();
-    }
-
     public static function isOutletBound(?User $user): bool
     {
         return $user && in_array($user->role, self::OUTLET_BOUND_ROLES, true);
+    }
+
+    public static function isOwnAccountOnly(?User $user): bool
+    {
+        return $user && in_array($user->role, self::OWN_ACCOUNT_ROLES, true);
+    }
+
+    /** kasir_id dari request; untuk role OWN_ACCOUNT hanya boleh akunnya sendiri (selain itu 403). */
+    public static function requestedKasirId(Request $request): ?int
+    {
+        if (! $request->filled('kasir_id')) {
+            return null;
+        }
+        $id = (int) $request->input('kasir_id');
+        $user = $request->user();
+        if (self::isOwnAccountOnly($user)) {
+            abort_unless($id === (int) $user->id, 403, 'Anda tidak boleh memilih akun kasir lain.');
+        }
+
+        return $id;
+    }
+
+    public static function isDateLocked(?User $user): bool
+    {
+        return $user && in_array($user->role, self::DATE_LOCKED_ROLES, true);
     }
 
     public static function fromRequest(Request $request): self
     {
         $f = new self();
         $today = now()->startOfDay();
+        $f->dateLocked = self::isDateLocked($request->user());
 
-        $preset = (string) $request->input('preset', '');
-        if ($preset === '' && ($request->filled('tanggal_mulai') || $request->filled('tanggal_selesai'))) {
+        // Role terkunci: paksa hari ini, abaikan preset & tanggal dari request.
+        $preset = $f->dateLocked ? 'today' : (string) $request->input('preset', '');
+        if (! $f->dateLocked && $preset === '' && ($request->filled('tanggal_mulai') || $request->filled('tanggal_selesai'))) {
             $preset = 'custom';
         }
-        if (! array_key_exists($preset, self::PRESETS) || self::isPeriodLocked($request->user())) {
-            // Preset/tanggal dari klien diabaikan untuk role yang periodenya dikunci.
+        if (! array_key_exists($preset, self::PRESETS)) {
             $preset = 'today';
         }
 
@@ -121,7 +155,7 @@ class PenjualanFilter
             $f->outletId = $outletId;
         }
 
-        $f->kasirId = $request->filled('kasir_id') ? (int) $request->input('kasir_id') : null;
+        $f->kasirId = self::requestedKasirId($request);
 
         $method = trim((string) $request->input('metode', ''));
         $f->method = ($method === 'tunai' || ctype_digit($method)) ? $method : '';
@@ -182,8 +216,7 @@ class PenjualanFilter
         if ($this->search !== '') {
             $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $this->search).'%';
             $query->where(function ($q) use ($like) {
-                $q->where('penjualans.invoice_number', 'like', $like)
-                    ->orWhere('penjualans.code', 'like', $like)
+                $q->where('penjualans.code', 'like', $like)
                     ->orWhereExists(function ($sub) use ($like) {
                         $sub->select(DB::raw(1))->from('users')
                             ->whereColumn('users.id', 'penjualans.kasir_id')
@@ -312,8 +345,9 @@ class PenjualanFilter
         $outlets = OutletAccess::outlets();
 
         $kasirs = User::query()
-            ->whereIn('role', ['kasir', 'staff-outlet', 'owner', 'admin', 'akuntan', 'superadmin'])
+            ->whereIn('role', ['kasir', 'staff-outlet', 'owner', 'admin', 'superadmin'])
             ->when(self::isOutletBound($user), fn ($q) => $q->where('outlet_id', $user->outlet_id))
+            ->when(self::isOwnAccountOnly($user), fn ($q) => $q->whereKey($user->id))
             ->orderBy('name')
             ->get(['id', 'name']);
 

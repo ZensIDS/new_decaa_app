@@ -16,6 +16,7 @@ use App\Models\Stock;
 use App\Models\Supplier;
 use App\Services\DashboardSalesService;
 use App\Support\OutletAccess;
+use App\Support\PenjualanFilter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -29,7 +30,7 @@ class DashboardController extends Controller
 
         // K8: dashboard penjualan untuk semua role kecuali admin-gudang.
         // K23: staff-outlet & kasir hanya melihat outlet sendiri (dipaksa di server).
-        $showSales  = $user->canSeeSalesDashboard();
+        $showSales  = in_array($user->role, config('roles.sales_dashboard', []), true);
         $showGudang = $user->canAccess('owner', 'admin-gudang');
 
         $salesOptions = [
@@ -38,8 +39,8 @@ class DashboardController extends Controller
             // admin-gudang: blok gudang tampil langsung; role lain: ringkas (dibuka manual)
             'gudangOpen'   => $user->role === 'admin-gudang',
             'outletBound'  => in_array($user->role, ['staff-outlet', 'kasir'], true),
-            // Admin Pusat: periode dikunci HARI INI (dipaksa juga di server, lihat salesData()).
-            'periodLocked' => $user->hasPeriodLock(),
+            // kasir: periode dashboard dikunci hari ini (dipaksa juga di salesData()).
+            'dateLocked'   => PenjualanFilter::isDateLocked($user),
             'outlets'      => $showSales ? OutletAccess::outlets() : collect(),
         ];
 
@@ -102,22 +103,24 @@ class DashboardController extends Controller
             ->get()
             ->map(function ($product) use ($activeAdjustments) {
                 $adj          = $activeAdjustments->get($product->id)?->first();
-                $effectiveMin = \App\Models\Product::applyMinAdjustment($product->min_stock, $adj?->adjustment_percentage);
-                $currentStock = \App\Support\Qty::normalize($product->stocks_sum_qty ?? 0);
+                $effectiveMin = $adj
+                    ? (int) ceil($product->min_stock * (1 + $adj->adjustment_percentage / 100))
+                    : (int) $product->min_stock;
+                $currentStock = (int) ($product->stocks_sum_qty ?? 0);
 
                 $product->effective_min         = $effectiveMin;
                 $product->current_stock         = $currentStock;
                 $product->adjustment_percentage = $adj?->adjustment_percentage ?? 0;
-                $product->deficit               = max(0, \App\Support\Qty::normalize($effectiveMin - $currentStock));
+                $product->deficit               = max(0, $effectiveMin - $currentStock);
 
                 return $product;
             })
-            ->filter(fn ($p) => \App\Support\Qty::lte($p->current_stock, $p->effective_min))
+            ->filter(fn ($p) => $p->current_stock <= $p->effective_min)
             ->sortByDesc('deficit')
             ->values();
 
         // Stat cards
-        $totalStock        = \App\Support\Qty::normalize(Stock::sum('qty'));
+        $totalStock        = (int) Stock::sum('qty');
         $pendingOrdersCount = RequestOrder::where('status', 'pending')->count();
         $deliveredCount    = DeliveryOrder::where('status', 'delivered')->count();
         $refundCount       = RefundPembelian::count();
@@ -183,7 +186,7 @@ class DashboardController extends Controller
             'isStaffOutletDashboard' => false,
             ...$salesOptions,
             'products'           => Product::count(),
-            'stocks'             => \App\Support\Qty::normalize(Stock::sum('qty')),
+            'stocks'             => Stock::sum('qty'),
             'penjualans'         => Penjualan::count(),
             'pembelianTerkirim'  => Pembelian::where('is_published', true)->count(),
             'totalRevenue'       => 0,
@@ -216,19 +219,20 @@ class DashboardController extends Controller
     public function salesData(Request $request, DashboardSalesService $service)
     {
         $user = $request->user();
-        abort_unless($user->canSeeSalesDashboard(), 403, 'Tidak punya akses dashboard penjualan.');
+        abort_unless(in_array($user->role, config('roles.sales_dashboard', []), true), 403, 'Tidak punya akses dashboard penjualan.');
 
         $today = now()->startOfDay();
-        if ($user->hasPeriodLock()) {
-            // Admin Pusat: parameter tanggal dari klien diabaikan, selalu hari ini.
+        $dateLocked = PenjualanFilter::isDateLocked($user);
+        if ($dateLocked) {
+            // Kasir: paksa hari ini, abaikan tanggal_mulai/tanggal_selesai dari request.
             $start = $today->copy();
             $end   = $today->copy();
         } else {
             $start = $this->parseDate($request->input('tanggal_mulai')) ?? $today->copy()->startOfMonth();
             $end   = $this->parseDate($request->input('tanggal_selesai')) ?? $today->copy();
-        }
-        if ($end->lt($start)) {
-            [$start, $end] = [$end, $start];
+            if ($end->lt($start)) {
+                [$start, $end] = [$end, $start];
+            }
         }
         abort_if(
             (int) abs($start->diffInDays($end)) + 1 > DashboardSalesService::MAX_RANGE_DAYS,
@@ -247,7 +251,7 @@ class DashboardController extends Controller
         }
 
         return response()->json(
-            $service->payload($start->copy()->startOfDay(), $end->copy()->endOfDay(), $outletId, $request->boolean('refresh'))
+            $service->payload($start->copy()->startOfDay(), $end->copy()->endOfDay(), $outletId, $request->boolean('refresh'), ! $dateLocked)
         );
     }
 

@@ -68,9 +68,9 @@
             <!--</a>-->
             <a href="/" class="logo">
                 <!-- mini logo for sidebar mini 50x50 pixels -->
-                <span class="logo-mini"><b>HBA</b></span>
+                <span class="logo-mini"><b>MMC</b></span>
                 <!-- logo for regular state and mobile devices -->
-                <span class="logo-lg"><b>HBA</b></span>
+                <span class="logo-lg"><b>MMC</b></span>
             </a>
 
             <!-- Header Navbar -->
@@ -100,7 +100,7 @@
                                                 <li>
                                                     <a href="{{ route('product.index') }}">
                                                         <i class="fa fa-warning text-yellow"></i>
-                                                        <b>{{ $product->name }}</b> — hampir habis, stock <span class="text-danger">@qty($product->stock_qty)</span>/@qty($product->effective_min_qty)
+                                                        <b>{{ $product->name }}</b> — hampir habis, stock <span class="text-danger">{{ $product->stock_qty }}</span>/{{ $product->effective_min_qty }}
                                                     </a>
                                                 </li>
                                             @endforeach
@@ -150,7 +150,7 @@
         <!-- Main Footer -->
         <footer class="main-footer">
             <strong>
-                Copyright &copy; {{ date('Y') }} HBA | Developed by <a href="#">PT. Decaaindo Surya
+                Copyright &copy; {{ date('Y') }} LUWES | Developed by <a href="#">PT. Decaaindo Surya
                     Persada</a>.
             </strong>
             <!-- Default to the left -->

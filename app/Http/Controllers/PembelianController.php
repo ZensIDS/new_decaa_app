@@ -13,8 +13,6 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use App\Models\StockPembelian;
 use App\Models\Supplier;
-use App\Support\Qty;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PDF;
@@ -43,11 +41,11 @@ class PembelianController extends Controller
     public function getProductsBySupplier(Supplier $supplier)
     {
         $products = $supplier->products()
-            ->select('products.id', 'code', 'name', 'is_serialized', 'harga_beli', 'konversi_qty', 'satuan_besar', 'satuan', 'qty_desimal')
+            ->select('products.id', 'code', 'name', 'is_serialized', 'harga_beli', 'konversi_qty', 'satuan_besar', 'satuan')
             ->get()
             ->map(function ($product) {
                 // stok fisik gudang = SUM(stocks.qty) (sama dengan menu Stok/Produk/Dashboard)
-                $product->stock_count = Qty::normalize($product->stocks()->sum('qty'));
+                $product->stock_count = (int) $product->stocks()->sum('qty');
 
                 return $product;
             });
@@ -57,7 +55,7 @@ class PembelianController extends Controller
 
     public function getAllProducts()
     {
-        $products = Product::select('id', 'code', 'name', 'is_serialized', 'harga_beli', 'min_stock', 'konversi_qty', 'satuan_besar', 'satuan', 'qty_desimal')
+        $products = Product::select('id', 'code', 'name', 'is_serialized', 'harga_beli', 'min_stock', 'konversi_qty', 'satuan_besar', 'satuan')
             ->withSum('stocks', 'qty')
             ->orderBy('name');
 
@@ -68,7 +66,7 @@ class PembelianController extends Controller
 
         $products = $products->get()
             ->map(function ($product) {
-                $currentStock = Qty::normalize($product->stocks_sum_qty ?? 0);
+                $currentStock = (int) ($product->stocks_sum_qty ?? 0);
                 $effectiveMin = $product->effective_min_stock;   // ← compute once
                 $product->stock_count      = $currentStock;
                 $product->effective_min    = $effectiveMin;      // ← expose as 'effective_min'
@@ -197,7 +195,7 @@ class PembelianController extends Controller
                 $kLabel = ($k && $k !== '-') ? ' <span class="label label-info">' . e($k) . '</span>' : '';
 
                 $itemsHtml .= '<li class="item-pembelian-' . $value->id . $extraClass . '"' . $style . '>'
-                    . '<small>' . e($item->product?->code) . ' | ' . e($item->product?->name) . ' × ' . e(Qty::format($item->qty)) . $kLabel . '</small>'
+                    . '<small>' . e($item->product?->code) . ' | ' . e($item->product?->name) . ' × ' . e($item->qty) . $kLabel . '</small>'
                     . '</li>';
             }
             $itemsHtml .= '</ul>';
@@ -328,13 +326,10 @@ class PembelianController extends Controller
         $data = $request->validate([
             'id'             => 'nullable|integer',
             'product_id'     => 'required|exists:products,id',
-            'qty'            => 'required|numeric|min:0.001',
+            'qty'            => 'required|numeric|min:1',
             'harga_beli'     => 'required|numeric|min:0',
             'serial_numbers' => 'nullable|string',
         ]);
-
-        // Produk non-desimal harus bulat; produk desimal maksimal 3 angka di belakang koma.
-        $this->assertQtyAllowed($data['qty'], (int) $data['product_id'], 'qty');
 
         return DB::transaction(function () use ($data, $pembelian) {
             // Kunci baris PO: request autosave yang datang bersamaan untuk PO yang sama
@@ -370,11 +365,9 @@ class PembelianController extends Controller
                 $serialNumbers = array_values(array_filter(array_map('trim', explode("\n", $data['serial_numbers']))));
             }
 
-            $qty = $product->is_serialized && $serialNumbers
-                ? count($serialNumbers)
-                : Qty::forProduct($data['qty'], $product->allowsDecimalQty());
+            $qty = $product->is_serialized && $serialNumbers ? count($serialNumbers) : (int) $data['qty'];
             $hargaBeli = (int) $data['harga_beli'];
-            $subtotal = Qty::money($qty, $hargaBeli);
+            $subtotal = $qty * $hargaBeli;
 
             $attributes = [
                 'product_id' => $product->id,
@@ -439,35 +432,6 @@ class PembelianController extends Controller
                 'total'    => $pembelian->total,
             ]);
         });
-    }
-
-    /**
-     * Tolak qty pecahan untuk produk non-desimal (mis. 1,5 pcs telur) dan qty > 3 angka di belakang koma.
-     */
-    private function assertQtyAllowed($value, int $productId, string $field): void
-    {
-        $product = Product::find($productId);
-        $number = Qty::parse($value);
-
-        if ($number === null) {
-            throw ValidationException::withMessages([$field => 'Qty harus berupa angka.']);
-        }
-
-        if (! $product) {
-            return;
-        }
-
-        if (! $product->allowsDecimalQty() && ! Qty::isWhole($number)) {
-            throw ValidationException::withMessages([
-                $field => "Qty untuk \"{$product->name}\" harus bilangan bulat (produk ini tidak boleh qty desimal).",
-            ]);
-        }
-
-        if ($product->allowsDecimalQty() && Qty::hasTooManyDecimals($number)) {
-            throw ValidationException::withMessages([
-                $field => "Qty untuk \"{$product->name}\" maksimal 3 angka di belakang koma.",
-            ]);
-        }
     }
 
     /**
@@ -759,12 +723,12 @@ class PembelianController extends Controller
 
                 $hasStock = $value->stocks->where('product_id', $item->product_id)->count() > 0;
                 $receivedLabel = $hasStock
-                    ? ' <span class="label label-success">✓ ' . e(Qty::format($item->qty_diterima)) . ' diterima</span>'
+                    ? ' <span class="label label-success">✓ ' . e($item->qty_diterima) . ' diterima</span>'
                     : ' <span class="label label-warning">Belum diterima</span>';
 
                 $itemsHtml .= '<li class="' . trim($extraClass) . '"' . $style . '>'
                     . '<small>' . e($item->product?->code) . ' | ' . e($item->product?->name) . '</small>'
-                    . ' <span class="label label-default">' . e(Qty::format($item->qty)) . '</span>'
+                    . ' <span class="label label-default">' . e($item->qty) . '</span>'
                     . $konversiLabel
                     . $receivedLabel
                     . '</li>';
@@ -917,7 +881,7 @@ class PembelianController extends Controller
             'items.*.stock_id' => 'nullable|exists:stocks,id',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.sku' => 'required|string',
-            'items.*.qty_diterima' => 'required|numeric|min:0',
+            'items.*.qty_diterima' => 'required|integer',
             'items.*.expired_at' => 'nullable|date',
             'items.*.confirmed' => 'nullable|boolean',
         ], [
@@ -935,17 +899,10 @@ class PembelianController extends Controller
             'items.*.sku.string' => 'SKU harus berupa teks.',
             'items.*.sku.unique' => 'SKU ":input" sudah digunakan.',
             'items.*.qty_diterima.required' => 'Jumlah diterima harus diisi.',
-            'items.*.qty_diterima.numeric' => 'Jumlah diterima harus berupa angka.',
-            'items.*.qty_diterima.min' => 'Jumlah diterima tidak boleh negatif.',
+            'items.*.qty_diterima.integer' => 'Jumlah diterima harus berupa angka.',
+            // 'items.*.qty_diterima.min' => 'Jumlah diterima minimal 1.',
             'items.*.expired_at.date' => 'Tanggal kadaluarsa harus berupa tanggal yang valid.',
         ]);
-
-        // Produk non-desimal harus bulat (hanya item yang dicentang/dikonfirmasi yang diproses).
-        foreach ($request->items as $key => $itemRow) {
-            if (! empty($itemRow['confirmed'])) {
-                $this->assertQtyAllowed($itemRow['qty_diterima'], (int) $itemRow['product_id'], "items.{$key}.qty_diterima");
-            }
-        }
 
         DB::beginTransaction();
         try {
@@ -973,11 +930,11 @@ class PembelianController extends Controller
                     continue;
                 }
 
-                $product = Product::find($itemData['product_id']);
-                $qtyDiterima = Qty::forProduct($itemData['qty_diterima'], $product->allowsDecimalQty());
+                $qtyDiterima = (int) $itemData['qty_diterima'];
                 $sku = trim($itemData['sku']);
                 $expiredAt = ! empty($itemData['expired_at']) ? $itemData['expired_at'] : null;
 
+                $product = Product::find($itemData['product_id']);
                 $pembelianProduct = $pembelian->pembelianProducts()
                     ->where('product_id', $itemData['product_id'])
                     ->first();
@@ -999,7 +956,7 @@ class PembelianController extends Controller
                         $oldQty = $stock->qty;
 
                         // Jangan timpa qty fisik kalau batch ini sudah dipakai transaksi lain
-                        if (! Qty::eq($oldQty, $qtyDiterima) && $this->stockAlreadyUsed($stock)) {
+                        if ((int) $oldQty !== $qtyDiterima && $this->stockAlreadyUsed($stock)) {
                             throw new \Exception($this->stockUsedMessage($stock, $oldQty, $qtyDiterima));
                         }
 
@@ -1007,13 +964,13 @@ class PembelianController extends Controller
                             'sku' => $sku,
                             'qty' => $qtyDiterima,
                             'harga_beli' => $pembelianProduct->harga_beli,
-                            'subtotal' => Qty::money($qtyDiterima, $pembelianProduct->harga_beli),
+                            'subtotal' => $qtyDiterima * $pembelianProduct->harga_beli,
                             'expired_at' => $expiredAt,
                         ]);
 
                         // Log movement if qty changed
-                        if (! Qty::eq($oldQty, $qtyDiterima)) {
-                            $diff = Qty::normalize($qtyDiterima - $oldQty);
+                        if ($oldQty != $qtyDiterima) {
+                            $diff = $qtyDiterima - $oldQty;
                             StockMovement::create([
                                 'product_id' => $itemData['product_id'],
                                 'user_id' => auth()->id(),
@@ -1022,8 +979,8 @@ class PembelianController extends Controller
                                 'reference_id' => $pembelian->id,
                                 'qty_in' => $diff > 0 ? $diff : 0,
                                 'qty_out' => $diff < 0 ? abs($diff) : 0,
-                                'balance' => Qty::normalize($product->stocks()->sum('qty')),
-                                'notes' => "Stock update - SKU: {$sku}, Old Qty: " . Qty::format($oldQty) . ", New Qty: " . Qty::format($qtyDiterima),
+                                'balance' => $product->stocks()->sum('qty'),
+                                'notes' => "Stock update - SKU: {$sku}, Old Qty: {$oldQty}, New Qty: {$qtyDiterima}",
                             ]);
                         }
                     }
@@ -1035,7 +992,7 @@ class PembelianController extends Controller
                         'sku' => $sku,
                         'harga_beli' => $pembelianProduct->harga_beli,
                         'qty' => $qtyDiterima,
-                        'subtotal' => Qty::money($qtyDiterima, $pembelianProduct->harga_beli),
+                        'subtotal' => $qtyDiterima * $pembelianProduct->harga_beli,
                         'expired_at' => $expiredAt,
                         'condition' => 'new',
                         'status' => 'available',
@@ -1049,7 +1006,7 @@ class PembelianController extends Controller
 
                     if ($stockPembelian) {
                         $stockPembelian->decrement('qty', $qtyDiterima);
-                        if (Qty::lte($stockPembelian->qty, 0)) {
+                        if ($stockPembelian->qty <= 0) {
                             $stockPembelian->delete();
                         }
                     }
@@ -1062,7 +1019,7 @@ class PembelianController extends Controller
                         'reference_type' => Pembelian::class,
                         'reference_id' => $pembelian->id,
                         'qty_in' => $qtyDiterima,
-                        'balance' => Qty::normalize($product->stocks()->sum('qty')),
+                        'balance' => $product->stocks()->sum('qty'),
                         'notes' => "Goods receipt from {$pembelian->supplier->name} - SKU: {$sku}",
                     ]);
                 }
@@ -1144,24 +1101,22 @@ class PembelianController extends Controller
             'stock_id'      => 'nullable|exists:stocks,id',
             'product_id'    => 'required|exists:products,id',
             'sku'           => 'required|string',
-            'qty_diterima'  => 'required|numeric|min:0',
+            'qty_diterima'  => 'required|integer',
             'expired_at'    => 'nullable|date',
         ], [
             'product_id.required' => 'Produk harus dipilih.',
             'sku.required'        => 'SKU harus diisi.',
             'qty_diterima.required' => 'Jumlah diterima harus diisi.',
-            'qty_diterima.numeric'  => 'Jumlah diterima harus berupa angka.',
-            'qty_diterima.min'      => 'Jumlah diterima tidak boleh negatif.',
+            'qty_diterima.integer'  => 'Jumlah diterima harus berupa angka.',
         ]);
-
-        $this->assertQtyAllowed($validated['qty_diterima'], (int) $validated['product_id'], 'qty_diterima');
 
         DB::beginTransaction();
         try {
-            $product     = Product::findOrFail($validated['product_id']);
-            $qtyDiterima = Qty::forProduct($validated['qty_diterima'], $product->allowsDecimalQty());
+            $qtyDiterima = (int) $validated['qty_diterima'];
             $sku         = trim($validated['sku']);
             $expiredAt   = !empty($validated['expired_at']) ? $validated['expired_at'] : null;
+
+            $product = Product::findOrFail($validated['product_id']);
 
             $pembelianProduct = $pembelian->pembelianProducts()
                 ->where('product_id', $validated['product_id'])
@@ -1193,7 +1148,7 @@ class PembelianController extends Controller
                 $oldQty = $stock->qty;
 
                 // Jangan timpa qty fisik kalau batch ini sudah dipakai transaksi lain
-                if (! Qty::eq($oldQty, $qtyDiterima) && $this->stockAlreadyUsed($stock)) {
+                if ((int) $oldQty !== $qtyDiterima && $this->stockAlreadyUsed($stock)) {
                     DB::rollBack();
                     return response()->json([
                         'success' => false,
@@ -1205,12 +1160,12 @@ class PembelianController extends Controller
                     'sku'         => $sku,
                     'qty'         => $qtyDiterima,
                     'harga_beli'  => $pembelianProduct->harga_beli,
-                    'subtotal'    => Qty::money($qtyDiterima, $pembelianProduct->harga_beli),
+                    'subtotal'    => $qtyDiterima * $pembelianProduct->harga_beli,
                     'expired_at'  => $expiredAt,
                 ]);
 
-                if (! Qty::eq($oldQty, $qtyDiterima)) {
-                    $diff = Qty::normalize($qtyDiterima - $oldQty);
+                if ($oldQty != $qtyDiterima) {
+                    $diff = $qtyDiterima - $oldQty;
                     StockMovement::create([
                         'product_id'      => $validated['product_id'],
                         'user_id'         => auth()->id(),
@@ -1219,8 +1174,8 @@ class PembelianController extends Controller
                         'reference_id'    => $pembelian->id,
                         'qty_in'          => $diff > 0 ? $diff : 0,
                         'qty_out'         => $diff < 0 ? abs($diff) : 0,
-                        'balance'         => Qty::normalize($product->stocks()->sum('qty')),
-                        'notes'           => "Stock update (autosave) - SKU: {$sku}, Old Qty: " . Qty::format($oldQty) . ", New Qty: " . Qty::format($qtyDiterima),
+                        'balance'         => $product->stocks()->sum('qty'),
+                        'notes'           => "Stock update (autosave) - SKU: {$sku}, Old Qty: {$oldQty}, New Qty: {$qtyDiterima}",
                     ]);
                 }
             } else {
@@ -1231,7 +1186,7 @@ class PembelianController extends Controller
                     'sku'          => $sku,
                     'harga_beli'   => $pembelianProduct->harga_beli,
                     'qty'          => $qtyDiterima,
-                    'subtotal'     => Qty::money($qtyDiterima, $pembelianProduct->harga_beli),
+                    'subtotal'     => $qtyDiterima * $pembelianProduct->harga_beli,
                     'expired_at'   => $expiredAt,
                     'condition'    => 'new',
                     'status'       => 'available',
@@ -1245,7 +1200,7 @@ class PembelianController extends Controller
 
                 if ($stockPembelian) {
                     $stockPembelian->decrement('qty', $qtyDiterima);
-                    if (Qty::lte($stockPembelian->qty, 0)) {
+                    if ($stockPembelian->qty <= 0) {
                         $stockPembelian->delete();
                     }
                 }
@@ -1257,7 +1212,7 @@ class PembelianController extends Controller
                     'reference_type' => Pembelian::class,
                     'reference_id'   => $pembelian->id,
                     'qty_in'         => $qtyDiterima,
-                    'balance'        => Qty::normalize($product->stocks()->sum('qty')),
+                    'balance'        => $product->stocks()->sum('qty'),
                     'notes'          => "Goods receipt (autosave) from {$pembelian->supplier->name} - SKU: {$sku}",
                 ]);
             }
@@ -1328,7 +1283,7 @@ class PembelianController extends Controller
 
     private function stockUsedMessage(Stock $stock, $oldQty, $newQty): string
     {
-        return "SKU {$stock->sku} sudah dipakai transaksi (picking/pengiriman/retur), sisa stok saat ini " . Qty::format($oldQty) . " dan tidak bisa diubah menjadi " . Qty::format($newQty) . " dari form penerimaan. "
+        return "SKU {$stock->sku} sudah dipakai transaksi (picking/pengiriman/retur), sisa stok saat ini {$oldQty} dan tidak bisa diubah menjadi {$newQty} dari form penerimaan. "
             . 'Muat ulang halaman; jika memang perlu dikoreksi, gunakan Stock Opname.';
     }
 
@@ -1371,7 +1326,7 @@ class PembelianController extends Controller
                     }
                 } else {
                     // For bulk items
-                    $qty = Qty::normalize($productData->qty);
+                    $qty = (int) $productData->qty;
 
                     // Create market stock
                     Stock::updateOrCreate(
@@ -1410,7 +1365,7 @@ class PembelianController extends Controller
                         ['pembelian_id' => $pembelian->id, 'product_id' => $productData['product_id']],
                         [
                             'harga_beli' => (int) str_replace(',', '', $productData['harga_beli']),
-                            'qty' => Qty::normalize($productData['qty']),
+                            'qty' => (int) $productData['qty'],
                             'subtotal' => (int) $productData['subtotal'],
                             // 'expired_at' => $productData['expired'] ?? null,
                             'serial_numbers' => $serialNumbers,
@@ -1441,7 +1396,7 @@ class PembelianController extends Controller
                             ['pembelian_id' => $pembelian->id, 'product_id' => $productData['product_id']],
                             [
                                 'harga_beli' => (int) str_replace(',', '', $productData['harga_beli']),
-                                'qty' => Qty::normalize($productData['qty']),
+                                'qty' => (int) $productData['qty'],
                                 'subtotal' => (int) $productData['subtotal'],
                                 // 'expired_at' => $productData['expired'] ?? null,
                                 'condition' => 'new',
@@ -1490,7 +1445,7 @@ class PembelianController extends Controller
             $productIds = [];
             $corrected = [];
             foreach ($stocks as $stock) {
-                $qty = Qty::normalize($stock->qty);
+                $qty = (int) $stock->qty;
                 $productIds[$stock->product_id] = true;
 
                 $stock->delete();
@@ -1504,7 +1459,7 @@ class PembelianController extends Controller
                         'reference_id' => $pembelian->id,
                         'qty_in' => 0,
                         'qty_out' => $qty,
-                        'balance' => Qty::normalize(Stock::where('product_id', $stock->product_id)->sum('qty')),
+                        'balance' => (int) Stock::where('product_id', $stock->product_id)->sum('qty'),
                         'notes' => "Pembatalan PO {$pembelian->code} (dihapus) - SKU: {$stock->sku}",
                     ]);
                     $corrected[] = ['product_id' => $stock->product_id, 'sku' => $stock->sku, 'qty' => $qty];

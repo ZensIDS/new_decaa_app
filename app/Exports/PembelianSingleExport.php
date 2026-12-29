@@ -61,7 +61,7 @@ class PembelianSingleExport implements FromCollection, WithHeadings, WithMapping
             $item->product->name ?? '',
             '',
             '',
-            \App\Support\Qty::format($item->qty).($k && $k !== '-' ? " ({$k})" : ''),
+            $item->qty.($k && $k !== '-' ? " ({$k})" : ''),
             $item->product->satuan ?? 'PCS',
         ];
     }

@@ -13,7 +13,7 @@
         $titleFont = $paper === '58' ? '16px' : '20px';
         $totalFont = $paper === '58' ? '15px' : '18px';
         $itemCount = $nota->items->sum(fn ($i) => (float) $i->qty);
-        $fmtQty = fn ($q) => \App\Support\Qty::format($q);
+        $fmtQty = fn ($q) => rtrim(rtrim(number_format((float) $q, 2, ',', '.'), '0'), ',');
     @endphp
     <style>
         @page { size: {{ $paper }}mm auto; margin: 0; }
@@ -84,6 +84,7 @@
     <table class="totals">
         <tr><td>Jumlah Item</td><td class="value">{{ $fmtQty($itemCount) }}</td></tr>
         <tr><td>Subtotal</td><td class="value">@currency($nota->subtotal)</td></tr>
+        <tr><td>PPN</td><td class="value">@currency($nota->ppn)</td></tr>
         @if ($nota->diskon > 0)<tr><td>Diskon</td><td class="value">-@currency($nota->diskon)</td></tr>@endif
         <tr class="grand-total"><td>TOTAL</td><td class="value">@currency($nota->total)</td></tr>
     </table>

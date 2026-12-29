@@ -11,7 +11,6 @@ class Outlet extends Model
 
     protected $fillable = [
         'logo',
-        'stempel_ttd',
         'name',
         'jenis_outlet',
         'alamat',
@@ -19,14 +18,6 @@ class Outlet extends Model
         'slogan',
         'desc',
         'footer',
-        'invoice_template',
-        'invoice_date_offset',
-        'invoice_reset',
-        'invoice_seq_start',
-        'kode_outlet',
-        'print_date_format',
-        'print_invoice_date_offset',
-        'print_ship_date_offset',
     ];
 
     public function penjualan()

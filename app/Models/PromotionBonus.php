@@ -13,7 +13,7 @@ class PromotionBonus extends Model
     ];
 
     protected $casts = [
-        'qty' => 'float',
+        'qty' => 'integer',
     ];
 
     public function promotion()

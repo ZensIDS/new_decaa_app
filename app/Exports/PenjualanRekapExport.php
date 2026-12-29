@@ -120,7 +120,7 @@ class PenjualanRekapExport implements WithMultipleSheets
                 foreach ($query->lazy(500) as $p) {
                     yield [
                         $p->created_at,
-                        $p->nomor_tampil,
+                        $p->code,
                         $p->customer?->name ?? 'Umum',
                         $p->outlet?->name ?? '-',
                         $p->kasir?->name ?? '-',

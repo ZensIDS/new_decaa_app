@@ -9,10 +9,7 @@ use App\Models\RefundPembelian;
 use App\Models\RefundPembelianItem;
 use App\Models\Stock;
 use App\Models\StockMovement;
-use App\Models\Product;
 use App\Models\Supplier;
-use App\Support\Qty;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -36,8 +33,7 @@ class RefundPembelianController extends Controller
                 'product_id'     => $s->product_id,
                 'product_name'   => $s->product->name,
                 'sku'            => $s->sku ?? '-',
-                'qty_available'  => Qty::normalize($s->qty_available),
-                'qty_desimal'    => (bool) $s->product->qty_desimal,
+                'qty_available'  => $s->qty_available,
                 'harga_beli'     => $s->harga_beli,
                 'pembelian_code' => $s->pembelian->code ?? '-',
             ]);
@@ -66,8 +62,7 @@ class RefundPembelianController extends Controller
                     'product_name'  => $ownerStock->product->name,
                     'sku'           => $ownerStock->stock->sku ?? '-',
                     'do_code'       => $doItem?->deliveryOrder?->code ?? '-',
-                    'qty_available' => Qty::normalize($ownerStock->qty),
-                    'qty_desimal'   => (bool) $ownerStock->product->qty_desimal,
+                    'qty_available' => $ownerStock->qty,
                 ];
             });
 
@@ -144,7 +139,7 @@ class RefundPembelianController extends Controller
             'type'    => 'required|in:gudang_ke_supplier,outlet_ke_gudang',
             'product' => 'required|array|min:1',
             'product.*.product_id' => 'required|exists:products,id',
-            'product.*.qty'        => 'required|numeric|min:0.001',
+            'product.*.qty'        => 'required|integer|min:1',
             'product.*.alasan'     => 'required|string',
             'product.*.stock_id'   => 'required|exists:stocks,id',
         ];
@@ -165,16 +160,9 @@ class RefundPembelianController extends Controller
             'product.required'     => 'Minimal harus ada satu produk.',
             'product.min'          => 'Minimal harus ada satu produk.',
             'product.*.product_id.required' => 'ID Produk tidak valid.',
-            'product.*.qty.min'    => 'Jumlah barang minimal 0,001.',
+            'product.*.qty.min'    => 'Jumlah barang minimal 1.',
             'product.*.alasan.required' => 'Alasan retur wajib diisi.',
         ]);
-
-        // Produk non-desimal harus bulat; produk desimal maksimal 3 angka di belakang koma.
-        foreach ($request->input('product', []) as $key => $row) {
-            if (isset($row['product_id'])) {
-                $this->assertQtyAllowed($row['qty'] ?? null, (int) $row['product_id'], "product.{$key}.qty");
-            }
-        }
 
         DB::beginTransaction();
         try {
@@ -198,24 +186,21 @@ class RefundPembelianController extends Controller
             ]);
 
             foreach ($selectedProducts as $product) {
-                $qtyProduct = Product::find($product['product_id']);
-                $qtyRetur   = Qty::forProduct($product['qty'], (bool) $qtyProduct?->qty_desimal);
-                $product['qty'] = $qtyRetur;
 
                 if (! $isOutlet) {
                     // ── Gudang ke Supplier ──────────────────────────────────────
                     $stock = Stock::findOrFail($product['stock_id']);
 
-                    if (! Qty::gte($stock->qty_available, $product['qty'])) {
+                    if ($stock->qty_available < $product['qty']) {
                         throw new \Exception("Stok gudang tidak mencukupi untuk: {$stock->product->name}");
                     }
 
                     // Reduce warehouse stock (only qty, qty_available is generated)
-                    $stock->qty = Qty::normalize($stock->qty - $product['qty']);
+                    $stock->qty -= $product['qty'];
                     $stock->save();
 
                     $harga  = (int) str_replace(',', '', $product['harga'] ?? $stock->harga_beli);
-                    $total += Qty::money($product['qty'], $harga);
+                    $total += $harga * $product['qty'];
 
                     StockMovement::create([
                         'product_id'     => $product['product_id'],
@@ -243,16 +228,16 @@ class RefundPembelianController extends Controller
                     $stock      = Stock::findOrFail($product['stock_id']);
                     $ownerStock = $stock->ownerStock;
 
-                    if (! $ownerStock || ! Qty::gte($ownerStock->qty, $product['qty'])) {
+                    if (! $ownerStock || $ownerStock->qty < $product['qty']) {
                         throw new \Exception("Stok outlet tidak mencukupi untuk: {$stock->product->name}");
                     }
 
                     // Reduce outlet stock
-                    $ownerStock->qty = Qty::normalize($ownerStock->qty - $product['qty']);
+                    $ownerStock->qty -= $product['qty'];
                     $ownerStock->save();
 
                     // Restore warehouse stock
-                    $stock->qty = Qty::normalize($stock->qty + $product['qty']);
+                    $stock->qty += $product['qty'];
                     $stock->save();
 
                     StockMovement::create([
@@ -368,7 +353,7 @@ class RefundPembelianController extends Controller
                 foreach ($refundPembelian->refundPembelianItems as $item) {
                     $stock = Stock::find($item->stock_id);
                     if ($stock) {
-                        $stock->qty = Qty::normalize($stock->qty + $item->qty);
+                        $stock->qty += $item->qty;
                         $stock->save();
                     }
                 }
@@ -431,7 +416,7 @@ class RefundPembelianController extends Controller
                 // Restore warehouse stock
                 $stock = Stock::find($item->stock_id);
                 if ($stock) {
-                    $stock->qty = Qty::normalize($stock->qty + $item->qty);
+                    $stock->qty += $item->qty;
                     $stock->save();
                     $newBalance = $stock->qty;
                 } else {
@@ -472,35 +457,6 @@ class RefundPembelianController extends Controller
             DB::rollBack();
 
             return redirect()->back()->with('toast_error', 'Gagal: '.$e->getMessage());
-        }
-    }
-
-    /**
-     * Tolak qty pecahan untuk produk non-desimal dan qty > 3 angka di belakang koma.
-     */
-    private function assertQtyAllowed($value, int $productId, string $field): void
-    {
-        $product = Product::find($productId);
-        $number = Qty::parse($value);
-
-        if ($number === null) {
-            throw ValidationException::withMessages([$field => 'Qty harus berupa angka.']);
-        }
-
-        if (! $product) {
-            return;
-        }
-
-        if (! $product->allowsDecimalQty() && ! Qty::isWhole($number)) {
-            throw ValidationException::withMessages([
-                $field => "Qty untuk \"{$product->name}\" harus bilangan bulat (produk ini tidak boleh qty desimal).",
-            ]);
-        }
-
-        if ($product->allowsDecimalQty() && Qty::hasTooManyDecimals($number)) {
-            throw ValidationException::withMessages([
-                $field => "Qty untuk \"{$product->name}\" maksimal 3 angka di belakang koma.",
-            ]);
         }
     }
 }

@@ -11,7 +11,7 @@
             <div class="box-body">
                 <dl class="dl-horizontal">
                     <dt>Kode</dt><dd>{{ $refundPenjualan->code }}</dd>
-                    <dt>Nota asal</dt><dd>{{ $refundPenjualan->penjualan?->nomor_tampil ?? 'Retur tanpa nota' }}</dd>
+                    <dt>Nota asal</dt><dd>{{ $refundPenjualan->penjualan?->code ?? 'Retur tanpa nota' }}</dd>
                     <dt>Tanggal</dt><dd>{{ $refundPenjualan->created_at?->format('d/m/Y H:i') }}</dd>
                     <dt>Outlet</dt><dd>{{ $refundPenjualan->outlet?->name ?? '-' }}</dd>
                     <dt>Diproses oleh</dt><dd>{{ $refundPenjualan->user?->name ?? '-' }}</dd>
@@ -24,7 +24,7 @@
                             <tr>
                                 <td>{{ $item->type === 'return' ? 'Diretur' : 'Pengganti' }}</td>
                                 <td>{{ $item->product?->code }} - {{ $item->product?->name }}</td>
-                                <td>@qty($item->qty)</td>
+                                <td>{{ $item->qty }}</td>
                                 <td>@currency($item->unit_price)</td>
                                 <td>@currency($item->subtotal)</td>
                             </tr>

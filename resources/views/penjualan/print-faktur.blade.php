@@ -4,19 +4,19 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Faktur {{ $invoiceNumber ?? $penjualan->code }}</title>
+    <title>Faktur {{ $penjualan->code }}</title>
     <script>
         // Simpan pilihan kertas per-perangkat (sama dengan halaman struk 58 / 80).
         (function () {
             try {
                 var url = new URL(window.location.href);
                 var chosen = url.searchParams.get('paper');
-                if (chosen === '58' || chosen === '80' || chosen === 'faktur' || chosen === 'a4') {
+                if (chosen === '58' || chosen === '80' || chosen === 'faktur') {
                     window.localStorage.setItem('receipt-paper', chosen);
                     return;
                 }
                 var saved = window.localStorage.getItem('receipt-paper');
-                if (saved === '58' || saved === '80' || saved === 'faktur' || saved === 'a4') {
+                if (saved === '58' || saved === '80' || saved === 'faktur') {
                     url.searchParams.set('paper', saved);
                     window.location.replace(url.toString());
                 }
@@ -25,14 +25,14 @@
     </script>
     @php
         $items = $penjualan->displayItems();
-        $itemCount = \App\Support\Qty::normalize($items->sum(fn ($item) => (float) $item->qty));
+        $itemCount = $items->sum(fn ($item) => (int) $item->qty);
 
         // Rumus sama persis dengan struk (print.blade.php) supaya angka konsisten.
         $lineBase = fn ($item) => (float) (
             $item->base_subtotal
                 ?? ($item->base_price !== null
-                    ? \App\Support\Qty::money($item->qty, $item->base_price)
-                    : ($item->subtotal ?? \App\Support\Qty::money($item->qty, $item->price)))
+                    ? (float) $item->qty * (float) $item->base_price
+                    : ($item->subtotal ?? ((float) $item->qty * (float) $item->price)))
         );
         $subtotalBeforePromotion = $items->sum($lineBase);
         $promotionTotal = (float) ($penjualan->promotion_total ?? 0);
@@ -129,8 +129,9 @@
 <div class="sheet">
     <div class="row">
         <div class="col-left">
-            <img class="store-logo" src="{{ asset($penjualan->outlet?->logo ?: 'img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}" onerror="this.onerror=null; this.src='{{ asset('img/logo.png') }}';">
+            <img class="store-logo" src="{{ asset('img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}">
             <div class="store-name">{{ $penjualan->outlet?->name ?? 'LUWES' }}</div>
+            <div class="small">CV Kirana Artha Persada</div>
             @if ($penjualan->outlet?->alamat)<div class="small">{{ $penjualan->outlet->alamat }}</div>@endif
             @if ($penjualan->outlet?->desc)<div class="small">{{ $penjualan->outlet->desc }}</div>@endif
             <div class="small">WhatsApp : +62 878-6133-7577</div>
@@ -138,8 +139,9 @@
         <div class="col-right">
             <div class="doc-title">NOTA PENJUALAN</div>
             <table class="meta">
-                <tr><td>No. Faktur</td><td>:</td><td>{{ $invoiceNumber ?? $penjualan->code }}</td></tr>
-                <tr><td>Tanggal</td><td>:</td><td>{{ $printDates['invoice'] ?? optional($penjualan->created_at)->format('d/m/Y') }}</td></tr>
+                <tr><td>No. Faktur</td><td>:</td><td>{{ $penjualan->code }}</td></tr>
+                <tr><td>Tanggal</td><td>:</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
+                <tr><td>Kasir</td><td>:</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>
                 <tr><td>Customer</td><td>:</td><td>{{ $penjualan->customer?->name ?? 'Umum' }}</td></tr>
                 <tr><td>Pembayaran</td><td>:</td><td>{{ $penjualan->paymentMethod?->name ?? $penjualan->payment_method_name ?? 'Tunai' }}</td></tr>
             </table>
@@ -173,17 +175,17 @@
                     $unitPrice = (float) $item->price;
                     $referencePrice = (float) ($item->harga_aktif ?? $item->base_price ?? $unitPrice);
                     $discountPerUnit = max(0, $referencePrice - $unitPrice);
-                    $discountTotal = \App\Support\Qty::money($item->qty, $discountPerUnit);
+                    $discountTotal = $discountPerUnit * (float) $item->qty;
                 @endphp
                 <tr>
                     <td class="center">{{ $loop->iteration }}</td>
                     <td>
                         {{ $item->product?->name ?? 'Produk' }}
                         @if ($discountTotal > 0)
-                            <div class="small">Diskon item @qty($item->qty) x {{ $money($discountPerUnit) }} = -{{ $money($discountTotal) }}</div>
+                            <div class="small">Diskon item {{ $item->qty }} x {{ $money($discountPerUnit) }} = -{{ $money($discountTotal) }}</div>
                         @endif
                     </td>
-                    <td class="num">@qty($item->qty) {{ $item->product?->satuan }}</td>
+                    <td class="num">{{ $item->qty }} {{ $item->product?->satuan }}</td>
                     <td class="num">{{ $money($unitPrice) }}</td>
                     <td class="num">{{ $money($lineBase($item)) }}</td>
                 </tr>
@@ -193,7 +195,7 @@
 
     <div class="row summary">
         <div class="notes small">
-            Jumlah Item : @qty($itemCount)
+            Jumlah Item : {{ $itemCount }}
             @if ($penjualan->payment_reference)<br>Ref. Bayar : {{ $penjualan->payment_reference }}@endif
         </div>
         <table class="totals">
@@ -216,7 +218,7 @@
     @else
         <div class="footer-msg">Harga Barang Sudah termasuk PPN &mdash; Terima Kasih Atas Kunjungan Anda</div>
     @endif
-    <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @harapanbaru.supplier</div>
+    <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @mmccomputerpacitan</div>
 
 </div>{{-- /.sheet --}}
 
@@ -227,7 +229,6 @@
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}">Kertas 58mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80']) }}">Kertas 80mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'faktur']) }}" class="active">Faktur</a>
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'a4']) }}">A4</a>
         </div>
         <div class="tips">
             <b>Supaya pas di continuous form:</b><br>
