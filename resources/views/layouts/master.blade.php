@@ -68,9 +68,9 @@
             <!--</a>-->
             <a href="/" class="logo">
                 <!-- mini logo for sidebar mini 50x50 pixels -->
-                <span class="logo-mini"><b>MMC</b></span>
+                <span class="logo-mini"><b>DECAA.ID</b></span>
                 <!-- logo for regular state and mobile devices -->
-                <span class="logo-lg"><b>MMC</b></span>
+                <span class="logo-lg"><b>DECAA.ID</b></span>
             </a>
 
             <!-- Header Navbar -->
@@ -150,7 +150,7 @@
         <!-- Main Footer -->
         <footer class="main-footer">
             <strong>
-                Copyright &copy; {{ date('Y') }} LUWES | Developed by <a href="#">PT. Decaaindo Surya
+                Copyright &copy; {{ date('Y') }} DECAA.ID | Developed by <a href="#">PT. Decaaindo Surya
                     Persada</a>.
             </strong>
             <!-- Default to the left -->
