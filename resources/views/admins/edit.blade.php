@@ -103,6 +103,9 @@
                                     </div>
                                 @enderror
                             </div>
+                            @if (auth()->user()->isSuperadmin())
+                                @include('admins._divisions', ['selectedDivisions' => old('division_ids', $errors->any() ? [] : $admin->divisions->pluck('id')->all())])
+                            @endif
                             <div class="form-group">
                                 <label>Status</label>
                                 <select class="form-control select2" name="status" data-placeholder="Pilih Status"

@@ -1,0 +1,120 @@
+# Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
+
+Status: **Tahap A sudah dikirim, menunggu uji.**
+
+## Aturan kerja
+- Todolist sudah di-OK.
+- Dikerjakan per tahap, menunggu hasil tes sebelum lanjut. Todolist di-update tiap tahap.
+- **Setiap pengiriman hasil:** selalu sertakan path tiap file, hanya file yang dibutuhkan, **jangan berbentuk zip**, **jangan ditempel di chat**.
+- Template Word INV A4 Arjuna dan Decaa **diminta ke user sebelum masuk Tahap G**.
+- Mulai dari data baru, tidak perlu migrasi data lama.
+
+## Keputusan
+- Divisi milik satu outlet, hanya penanda pendapatan (stok, harga, kas tidak dipisah).
+- Superadmin bisa memberi user lebih dari satu divisi.
+- Buka/tutup kasir, cash drawer, dan tampilan kasir **hanya untuk role `kasir`**. Role lain memakai form input penjualan biasa.
+- PPN ditambahkan di atas harga, default 11% efektif, bisa diganti.
+- Diskon bisa per barang dan per nota.
+- PPh ikut kategori barang, otomatis terhitung bila Pajak dicentang, dan **memotong total yang dibayar**.
+- PPh 22 untuk DPP di atas Rp2 juta; di bawah itu user tetap bisa memilih menghitungnya.
+- Nomor nota: per jenis nota, reset tahunan. Arjuna `001/INV.AR/I/2026`, Decaa `001/INV.DC/I/2026`, struk 58/80 `001/INV.ST/I/2026` (satu urutan).
+- Jenis nota boleh diganti; nomor lama ditandai **DIBATALKAN** dan tidak dipakai lagi.
+- Nota Fiktif memakai model nota terbaru, nomornya diisi manual.
+- Nomor nota satu urutan per jenis untuk **semua outlet**.
+- Form penjualan biasa boleh **Belum Lunas** (tempo). Kasir tetap harus lunas.
+- User dengan banyak divisi tetap dalam **satu outlet**; superadmin dan admin bebas memilih.
+- Batas Rp2 juta dihitung dari **barang ber-PPh 22 saja**.
+- Ganti jenis nota: **semua role selain kasir**, wajib isi alasan.
+- Tarif PPN diganti lewat pengaturan (superadmin).
+
+## Piutang dan akses
+- Tempo boleh dibayar **parsial dan berkali-kali** (ada DP atau tanpa DP).
+- Penjualan belum lunas masuk **Daftar Piutang** tersendiri.
+- Role terikat outlet hanya bisa mengganti nota di outletnya.
+- User yang divisinya sudah ditentukan superadmin **tidak bisa mengakses divisi lain** (jual, lihat, cetak, ganti nota, laporan). Superadmin dan admin bebas. User tanpa penetapan divisi memilih saat jual.
+- Tempo boleh memakai customer **Umum**. Jatuh tempo opsional.
+- Penjualan tempo diakui sebagai pendapatan **saat transaksi**, dengan kolom Terbayar dan Sisa.
+
+## Contoh hitungan
+| Baris | Nilai |
+|---|---|
+| Harga barang setelah diskon (DPP), kategori PPh 22 | 3.000.000 |
+| PPN 11% | + 330.000 |
+| PPh 22 1,5% | - 45.000 |
+| **Total dibayar pembeli** | **3.285.000** |
+| PPN (dilaporkan terpisah) | 330.000 |
+| **Pendapatan bersih (DPP - PPh)** | **2.955.000** |
+
+## Tahap 0: Persiapan
+- [x] Keputusan K1–K20
+- [x] Kirim `config/roles.php`, `config/laporan.php`, `vite.config.js`, `package.json`, `composer.json`
+- [x] Keputusan K21
+- [ ] Siapkan database uji
+
+## Tahap A: Master Divisi
+- [x] Migration `divisions` (outlet_id, nama, kode, aktif, soft delete) dan `division_user`
+- [x] CRUD divisi di halaman outlet
+- [x] Pilihan divisi (bisa lebih dari satu) di form user, hanya superadmin
+- [x] `division_id` di `penjualans`
+
+## Tahap B: Alur Penjualan per Role
+- [ ] Role `kasir`: alur sekarang (buka/tutup kasir), pilih divisi bila punya lebih dari satu
+- [ ] Role lain: form input penjualan baru (pilih outlet, divisi, barang, pembayaran) tanpa sesi kasir
+- [ ] User dengan satu outlet dan satu divisi terisi otomatis
+- [ ] Validasi di server: divisi harus milik outlet dan diizinkan untuk user
+- [ ] Form biasa dibuat dengan Blade + jQuery (tidak mengubah konfigurasi Vite)
+- [ ] Pembatasan divisi diterapkan di server pada semua halaman penjualan
+
+## Tahap C: Kategori PPh
+- [ ] `categories.pph_type`: tidak ada / PPh 22 (1,5%) / PPh 23 (2%)
+- [ ] Form dan daftar kategori
+
+## Tahap D: Pajak keluar dari Master Harga Jual
+- [ ] Hapus field pajak di form, tabel, dan hitungan (`PriceCalculator`)
+- [ ] Sesuaikan cek harga, label, export All Stock
+
+## Tahap E: Diskon & Pajak di Penjualan (form biasa dan kasir)
+- [ ] Checkbox Diskon (per barang dan per nota, Rp / %) dan checkbox Pajak
+- [ ] Pengaturan tarif PPN
+- [ ] Hitung di server: subtotal → rafaksi → voucher → diskon barang → diskon nota → DPP → PPN → PPh
+- [ ] Opsi "tetap hitung PPh 22" bila di bawah Rp2 juta
+- [ ] Simpan snapshot: diskon, DPP, tarif dan nilai PPN, PPh per barang
+- [ ] Yang tidak dicentang tidak muncul sama sekali di nota
+- [ ] Sesuaikan BON/hold, kembalian, closing kasir
+
+## Tahap E2: Piutang
+- [ ] Tabel pembayaran penjualan (tanggal, nominal, metode, referensi, pencatat)
+- [ ] Status otomatis: Belum Lunas / Sebagian / Lunas
+- [ ] Halaman Daftar Piutang: filter outlet, divisi, customer, umur piutang
+- [ ] Tambah pembayaran (tidak boleh melebihi sisa) dan riwayatnya
+- [ ] Nota menampilkan Terbayar dan Sisa bila belum lunas
+- [ ] Retur dan hapus penjualan menyesuaikan piutang
+
+## Tahap F: Jenis Nota & Nomor Urut
+- [ ] Jenis: Struk 58/80, INV A4 Arjuna, INV A4 Decaa. Hapus faktur
+- [ ] Tabel counter (dikunci agar tidak dobel) dan riwayat nomor (aktif / dibatalkan)
+- [ ] Pilih jenis nota saat menyimpan penjualan
+- [ ] Ganti jenis nota (selain kasir, wajib alasan): batalkan nomor lama, ambil nomor baru
+- [ ] Pindah 58 ↔ 80 tidak mengganti nomor
+
+## Tahap G: Template Nota (minta template Word dulu)
+- [ ] Struk 58/80 dengan blok diskon, PPN, PPh; sesuaikan footer "sudah termasuk PPN"
+- [ ] Template INV A4 Arjuna dan INV A4 Decaa
+- [ ] Nota Fiktif memakai model baru dengan nomor manual
+
+## Tahap H: Retur & Hapus Penjualan
+- [ ] Retur menghitung diskon, PPN, PPh secara proporsional
+- [ ] Hapus penjualan menandai nomor nota DIBATALKAN
+
+## Tahap I: Laporan
+- [ ] Filter outlet dan divisi di /penjualan, ringkasan, rekap, dashboard
+- [ ] Laporan penjualan (Excel & PDF) per outlet dan per divisi
+- [ ] Kolom: Bruto, Diskon, DPP, PPN, PPh 22, PPh 23, Total Diterima, Terbayar, Sisa, Pendapatan Bersih
+- [ ] Daftar nomor nota yang dibatalkan
+- [ ] Laporan Piutang, didaftarkan di `config/laporan.php` beserta filter divisi
+- [ ] Perbarui keterangan All Stock (tidak ada lagi HPP + Pajak)
+- [ ] Laporan Kasir dan Laba Rugi disesuaikan
+
+## Tahap J: Uji Akhir
+- [ ] Skenario: tanpa centang, diskon saja, pajak saja, keduanya, campuran PPh, ganti nota, retur, tiap role
+- [ ] Daftar file final dan langkah deploy

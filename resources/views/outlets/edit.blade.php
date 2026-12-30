@@ -96,6 +96,10 @@
                         </div>
                     </form>
                 </div><!-- /.box -->
+
+                @if (auth()->user()->hasFullAccess())
+                    @include('outlets._divisions')
+                @endif
             </div>
         </div>
     </section>

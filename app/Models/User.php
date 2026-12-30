@@ -66,6 +66,44 @@ class User extends Authenticatable
         return $this->belongsTo(Outlet::class);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Divisi
+    |--------------------------------------------------------------------------
+    */
+
+    public function divisions()
+    {
+        return $this->belongsToMany(Division::class, 'division_user')->orderBy('name');
+    }
+
+    /**
+     * true = superadmin sudah menetapkan divisi untuk user ini, sehingga divisi lain tertutup.
+     * Dicek langsung ke tabel pivot: kalau divisi yang ditetapkan dihapus/nonaktif,
+     * user TIDAK boleh otomatis jadi bebas.
+     */
+    public function isDivisionRestricted(): bool
+    {
+        return ! $this->hasFullAccess()
+            && \Illuminate\Support\Facades\DB::table('division_user')->where('user_id', $this->id)->exists();
+    }
+
+    /** Divisi aktif yang boleh dipakai user ini (opsional dibatasi satu outlet). */
+    public function allowedDivisions(?int $outletId = null)
+    {
+        // Role yang terikat outlet tidak boleh melihat divisi outlet lain.
+        if (! $this->hasFullAccess() && $this->outlet_id) {
+            abort_if($outletId && $outletId !== (int) $this->outlet_id, 403, 'Anda tidak memiliki akses ke outlet tersebut.');
+            $outletId = (int) $this->outlet_id;
+        }
+
+        $query = $this->isDivisionRestricted() ? $this->divisions() : Division::query()->orderBy('name');
+
+        return $query->where('divisions.is_active', true)
+            ->when($outletId, fn ($q) => $q->where('divisions.outlet_id', $outletId))
+            ->get();
+    }
+
     /** Saldo customer (catatan mutasi; hanya dikelola superadmin, tidak dipakai kasir). */
     public function wallet()
     {

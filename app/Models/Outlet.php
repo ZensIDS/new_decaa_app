@@ -20,6 +20,11 @@ class Outlet extends Model
         'footer',
     ];
 
+    public function divisions()
+    {
+        return $this->hasMany(Division::class)->orderBy('name');
+    }
+
     public function penjualan()
     {
         return $this->hasMany(Penjualan::class);

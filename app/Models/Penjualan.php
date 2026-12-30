@@ -13,6 +13,7 @@ class Penjualan extends Model
         'code',
         'customer_id',
         'outlet_id',
+        'division_id',
         'kasir_id',
         'cashier_session_id',
         'cashier_shift_id',
@@ -53,6 +54,11 @@ class Penjualan extends Model
     public function outlet()
     {
         return $this->belongsTo(Outlet::class, 'outlet_id');
+    }
+
+    public function division()
+    {
+        return $this->belongsTo(Division::class)->withTrashed();
     }
 
     public function kasir()

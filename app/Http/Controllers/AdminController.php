@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\AdminRequest;
+use App\Models\Division;
 use App\Models\Outlet;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
@@ -34,7 +37,7 @@ class AdminController extends Controller
         return view('admins.create', [
             'roles' => $this->formRoles(),
             'roleLabels' => config('roles.labels', []),
-            'outlets' => Outlet::get(),
+            'outlets' => Outlet::with('divisions')->get(),
         ]);
     }
 
@@ -43,7 +46,15 @@ class AdminController extends Controller
         $data = $request->validated();
         $data['password'] = Hash::make($data['password']);
 
-        User::create($data);
+        $divisionIds = $this->divisionIds($request, $data);
+
+        DB::transaction(function () use ($data, $divisionIds) {
+            $user = User::create($data);
+
+            if ($divisionIds !== null) {
+                $user->divisions()->sync($divisionIds);
+            }
+        });
 
         return redirect(route('admin.index'))->with('toast_success', 'Berhasil Menyimpan Data!');
     }
@@ -62,7 +73,7 @@ class AdminController extends Controller
             'admin' => $admin,
             'roles' => $this->formRoles($admin->role),
             'roleLabels' => config('roles.labels', []),
-            'outlets' => Outlet::get(),
+            'outlets' => Outlet::with('divisions')->get(),
         ]);
     }
 
@@ -89,7 +100,15 @@ class AdminController extends Controller
             unset($data['password']);
         }
 
-        $admin->update($data);
+        $divisionIds = $this->divisionIds($request, $data, $admin);
+
+        DB::transaction(function () use ($admin, $data, $divisionIds) {
+            $admin->update($data);
+
+            if ($divisionIds !== null) {
+                $admin->divisions()->sync($divisionIds);
+            }
+        });
 
         return redirect(route('admin.index'))->with('toast_success', 'Berhasil Menyimpan Data!');
     }
@@ -106,6 +125,41 @@ class AdminController extends Controller
         $admin->delete();
 
         return redirect(route('admin.index'))->with('toast_success', 'Berhasil Menghapus Data!');
+    }
+
+    /**
+     * Divisi yang akan disimpan. Hanya superadmin yang menetapkan divisi.
+     * null = jangan diubah; [] = tidak dibatasi (user memilih saat jual).
+     */
+    private function divisionIds(Request $request, array $data, ?User $target = null): ?array
+    {
+        if (! auth()->user()->isSuperadmin()) {
+            // Selain superadmin tidak boleh "melepas" batasan divisi dengan memindahkan outlet.
+            if ($target && $target->divisions()->exists()
+                && (int) ($data['outlet_id'] ?? $target->outlet_id) !== (int) $target->outlet_id) {
+                throw ValidationException::withMessages([
+                    'outlet_id' => 'User ini sudah ditetapkan divisinya. Outlet hanya bisa diubah superadmin.',
+                ]);
+            }
+
+            return null;
+        }
+
+        // Superadmin & admin selalu bebas memilih divisi.
+        if (in_array($data['role'], config('roles.full_access', ['superadmin', 'admin']), true)) {
+            return [];
+        }
+
+        $ids = array_values(array_unique(array_map('intval', (array) $request->input('division_ids', []))));
+        $outletId = $data['outlet_id'] ?? $target?->outlet_id;
+
+        if ($ids && Division::whereIn('id', $ids)->where('outlet_id', $outletId)->count() !== count($ids)) {
+            throw ValidationException::withMessages([
+                'division_ids' => 'Divisi harus berasal dari outlet yang dipilih.',
+            ]);
+        }
+
+        return $ids;
     }
 
     /** Admin tidak boleh membuka/mengubah/menghapus akun superadmin (server-side, bukan hanya UI). */

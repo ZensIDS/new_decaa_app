@@ -359,6 +359,11 @@ Route::middleware(['auth', 'role:superadmin'])->prefix('deletion-requests')->nam
 
 Route::middleware(['role:superadmin|admin'])->group(function () {
     Route::resource('/admin', AdminController::class);
+
+    // Divisi per outlet (dikelola dari halaman edit outlet).
+    Route::post('/outlet/{outlet}/divisions', [\App\Http\Controllers\DivisionController::class, 'store'])->name('division.store');
+    Route::put('/divisions/{division}', [\App\Http\Controllers\DivisionController::class, 'update'])->name('division.update');
+    Route::delete('/divisions/{division}', [\App\Http\Controllers\DivisionController::class, 'destroy'])->name('division.destroy');
     Route::resource('/payment', PaymentMethodController::class)->except(['index']);
 });
 
