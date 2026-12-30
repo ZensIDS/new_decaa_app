@@ -1,6 +1,6 @@
 # Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
 
-Status: **Tahap E (form biasa dan kasir) sudah dikirim, menunggu uji.**
+Status: **Tahap F sudah dikirim, menunggu uji. Sebelum Tahap G: kirim template Word INV A4 Arjuna dan Decaa.**
 
 ## Aturan kerja
 - Todolist sudah di-OK.
@@ -85,21 +85,28 @@ Status: **Tahap E (form biasa dan kasir) sudah dikirim, menunggu uji.**
 - [x] Sesuaikan BON/hold, kembalian, closing kasir
 
 ## Tahap E2: Piutang
-- [ ] Tabel pembayaran penjualan (tanggal, nominal, metode, referensi, pencatat)
-- [ ] Status otomatis: Belum Lunas / Sebagian / Lunas
-- [ ] Halaman Daftar Piutang: filter outlet, divisi, customer, umur piutang
-- [ ] Tambah pembayaran (tidak boleh melebihi sisa) dan riwayatnya
-- [ ] Nota menampilkan Terbayar dan Sisa bila belum lunas
-- [ ] Retur dan hapus penjualan menyesuaikan piutang
+- [x] Tabel pembayaran penjualan (tanggal, nominal, metode, referensi, pencatat)
+- [x] Status otomatis: Belum Lunas / Sebagian / Lunas
+- [x] Halaman Daftar Piutang: filter outlet, divisi, customer, umur piutang
+- [x] Tambah pembayaran (tidak boleh melebihi sisa) dan riwayatnya
+- [x] Nota menampilkan Terbayar dan Sisa bila belum lunas
+- [x] Retur dan hapus penjualan menyesuaikan piutang
 
-## Tahap F: Jenis Nota & Nomor Urut
-- [ ] Jenis: Struk 58/80, INV A4 Arjuna, INV A4 Decaa. Hapus faktur
-- [ ] Tabel counter (dikunci agar tidak dobel) dan riwayat nomor (aktif / dibatalkan)
-- [ ] Pilih jenis nota saat menyimpan penjualan
-- [ ] Ganti jenis nota (selain kasir, wajib alasan): batalkan nomor lama, ambil nomor baru
-- [ ] Pindah 58 ↔ 80 tidak mengganti nomor
+## Revisi tambahan: format rupiah (sebelum Tahap F)
+- [x] Nominal pembayaran piutang
+- [x] Diskon nota (form penjualan biasa dan kasir)
+- [x] Diskon barang (form penjualan biasa dan kasir)
+- [x] Perbaikan: hapus digit di input rupiah tidak lagi mengecilkan angka (`10.000` → `10`)
+
+## Tahap F: Jenis Nota & Nomor Urut (dikirim, menunggu uji)
+- [x] Jenis: Struk 58/80, INV A4 Arjuna, INV A4 Decaa. Hapus faktur
+- [x] Tabel counter (dikunci agar tidak dobel) dan riwayat nomor (aktif / dibatalkan)
+- [x] Pilih jenis nota saat menyimpan penjualan
+- [x] Ganti jenis nota (selain kasir, wajib alasan): batalkan nomor lama, ambil nomor baru
+- [x] Pindah 58 ↔ 80 tidak mengganti nomor
 
 ## Tahap G: Template Nota (minta template Word dulu)
+- [ ] INV A4 saat ini masih memakai layout faktur lama (sementara)
 - [ ] Struk 58/80 dengan blok diskon, PPN, PPh; sesuaikan footer "sudah termasuk PPN"
 - [ ] Template INV A4 Arjuna dan INV A4 Decaa
 - [ ] Nota Fiktif memakai model baru dengan nomor manual

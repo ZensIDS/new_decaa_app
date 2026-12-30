@@ -122,7 +122,11 @@
                                     <th colspan="4" class="text-sm text-right">Dibayar: @currency($penjualan->paid_amount ?? $penjualan->total)</th>
                                 </tr>
                                 <tr>
-                                    <th colspan="4" class="text-sm text-right">Kembalian: @currency($penjualan->change_amount ?? 0)</th>
+                                    @if ($penjualan->remaining > 0)
+                                        <th colspan="4" class="text-right">Sisa: @currency($penjualan->remaining)</th>
+                                    @else
+                                        <th colspan="4" class="text-sm text-right">Kembalian: @currency($penjualan->change_amount ?? 0)</th>
+                                    @endif
                                 </tr>
                             </tbody>
                         </table>
@@ -131,6 +135,8 @@
                         <a href="{{ route('penjualan.index') }}" class="btn btn-default">Kembali</a>
                     </div>
                 </div><!-- /.box -->
+                @include('penjualan._nota')
+                @include('piutang._payments')
             </div><!-- /.col -->
         </div><!-- /.row -->
     </section><!-- /.content -->

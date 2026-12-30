@@ -7,12 +7,12 @@
     "css": [
       "assets/pos-5d71ff93.css"
     ],
-    "file": "assets/pos-d3c5f4a9.js",
+    "file": "assets/pos-a5ed22e4.js",
     "isEntry": true,
     "src": "resources/js/pos.js"
   },
   "resources/js/site.js": {
-    "file": "assets/site-76f90003.js",
+    "file": "assets/site-669c2639.js",
     "isEntry": true,
     "src": "resources/js/site.js"
   },

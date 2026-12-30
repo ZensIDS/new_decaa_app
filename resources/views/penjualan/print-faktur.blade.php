@@ -5,24 +5,6 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Faktur {{ $penjualan->code }}</title>
-    <script>
-        // Simpan pilihan kertas per-perangkat (sama dengan halaman struk 58 / 80).
-        (function () {
-            try {
-                var url = new URL(window.location.href);
-                var chosen = url.searchParams.get('paper');
-                if (chosen === '58' || chosen === '80' || chosen === 'faktur') {
-                    window.localStorage.setItem('receipt-paper', chosen);
-                    return;
-                }
-                var saved = window.localStorage.getItem('receipt-paper');
-                if (saved === '58' || saved === '80' || saved === 'faktur') {
-                    url.searchParams.set('paper', saved);
-                    window.location.replace(url.toString());
-                }
-            } catch (e) {}
-        })();
-    </script>
     @php
         $items = $penjualan->displayItems();
         $itemCount = $items->sum(fn ($item) => (int) $item->qty);
@@ -204,7 +186,12 @@
             @if ($voucherTotal > 0)<tr><td class="label">Voucher</td><td class="value">-@currency($voucherTotal)</td></tr>@endif
             <tr class="grand"><td class="label">TOTAL</td><td class="value">@currency($grandTotal)</td></tr>
             <tr><td class="label">Dibayar</td><td class="value">@currency($paidAmount)</td></tr>
+            @if ($penjualan->remaining > 0)
+            <tr><td class="label">Terbayar</td><td class="value">@currency($paidAmount)</td></tr>
+            <tr><td class="label">Sisa</td><td class="value">@currency($penjualan->remaining)</td></tr>
+            @else
             <tr><td class="label">Kembali</td><td class="value">@currency($changeAmount)</td></tr>
+            @endif
         </table>
     </div>
 
@@ -225,11 +212,6 @@
     <div class="no-print">
         <a href="{{ route('outlet.show', $penjualan->outlet_id) }}">Kembali</a>
         <button type="button" class="primary" onclick="window.print(); return false;">Print Faktur</button>
-        <div class="papers">
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}">Kertas 58mm</a>
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80']) }}">Kertas 80mm</a>
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'faktur']) }}" class="active">Faktur</a>
-        </div>
         <div class="tips">
             <b>Supaya pas di continuous form:</b><br>
             1. Di dialog print pilih printer dot matrix-nya, ukuran kertas <b>24,13 x 27,94 cm</b> (9,5 x 11 inch). Kalau belum ada, buat custom paper size di Printer Properties.<br>

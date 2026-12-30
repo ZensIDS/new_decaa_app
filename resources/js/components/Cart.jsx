@@ -69,6 +69,8 @@ const Cart = () => {
     const [barcode, setBarcode] = useState("");
     const [search, setSearch] = useState("");
     const [paidAmount, setPaidAmount] = useState("");
+    // Jenis nota diingat per perangkat (mengikuti printer yang dipakai).
+    const [notaType, setNotaType] = useState(() => window.localStorage.getItem("pos-nota-type") || "struk58");
     const [errorMessage, setErrorMessage] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     // Guard sinkron: state isSubmitting baru berubah setelah render, sehingga klik ganda / F10 ditahan
@@ -459,6 +461,7 @@ const Cart = () => {
             outlet_id: outlet.id,
             customer_id: customerId || null,
             paid_amount: paidValue,
+            nota_type: notaType,
             payment_method_id: paymentMethodId || null,
             payment_method_name: paymentMethodName,
             payment_reference: isCash ? null : paymentReference.trim() || null,
@@ -571,7 +574,7 @@ const Cart = () => {
         };
         window.addEventListener("keydown", shortcut);
         return () => window.removeEventListener("keydown", shortcut);
-    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search, adjustment]);
+    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search, adjustment, notaType]);
 
     return (
         <div className="row pos-cashier-layout">
@@ -608,14 +611,34 @@ const Cart = () => {
                         voucherTotal={voucherTotal}
                         grandTotal={grandTotal}
                         discountTaxPanel={(
-                            <DiscountTaxPanel
-                                cart={cart}
-                                adjustment={adjustment}
-                                onChange={setAdjustment}
-                                sale={sale}
-                                ppnRate={taxConfig.ppnRate}
-                                pph22Min={taxConfig.pph22Min}
-                            />
+                            <>
+                                <DiscountTaxPanel
+                                    cart={cart}
+                                    adjustment={adjustment}
+                                    onChange={setAdjustment}
+                                    sale={sale}
+                                    ppnRate={taxConfig.ppnRate}
+                                    pph22Min={taxConfig.pph22Min}
+                                />
+                                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", border: "1px solid #ddd", borderTop: 0 }}>
+                                    <label htmlFor="pos-nota-type" style={{ margin: 0 }}>Jenis nota</label>
+                                    <select
+                                        id="pos-nota-type"
+                                        className="form-control input-sm"
+                                        style={{ width: 180 }}
+                                        value={notaType}
+                                        onChange={(event) => {
+                                            setNotaType(event.target.value);
+                                            window.localStorage.setItem("pos-nota-type", event.target.value);
+                                        }}
+                                    >
+                                        <option value="struk58">Struk 58mm</option>
+                                        <option value="struk80">Struk 80mm</option>
+                                        <option value="arjuna">INV A4 Arjuna</option>
+                                        <option value="decaa">INV A4 Decaa</option>
+                                    </select>
+                                </div>
+                            </>
                         )}
                         customers={customers}
                         customerId={customerId}

@@ -41,6 +41,17 @@
                     <div id="results" class="list-group" style="position:absolute;z-index:20;width:100%;max-height:260px;overflow:auto;"></div>
                 </div>
 
+                <div class="row">
+                    <div class="col-md-4 form-group">
+                        <label>Jenis nota</label>
+                        <select name="nota_type" class="form-control">
+                            @foreach (\App\Services\NotaNumberService::TYPES as $value => $label)
+                                <option value="{{ $value }}" {{ old('nota_type') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
                 <div class="form-group">
                     <label class="checkbox-inline"><input type="checkbox" name="use_discount" id="use-discount" value="1" {{ old('use_discount') ? 'checked' : '' }}> Diskon</label>
                     <label class="checkbox-inline"><input type="checkbox" name="use_tax" id="use-tax" value="1" {{ old('use_tax') ? 'checked' : '' }}> Pajak (PPN {{ $ppnRate }}% &amp; PPh)</label>
@@ -63,7 +74,7 @@
                                     <option value="percentage" {{ old('discount_type') === 'percentage' ? 'selected' : '' }}>%</option>
                                 </select>
                             </div>
-                            <div class="col-xs-7"><input type="number" step="any" min="0" name="discount_value" id="nota-value" class="form-control" value="{{ old('discount_value') }}"></div>
+                            <div class="col-xs-7"><input type="text" inputmode="decimal" data-currency-input data-currency-toggle="nota-type" name="discount_value" id="nota-value" class="form-control" value="{{ old('discount_value') }}" autocomplete="off"></div>
                         </div>
                     </div>
                     <div class="col-md-6 pull-right">
@@ -135,6 +146,12 @@ $(function () {
         return Math.min(base, Math.round(type === 'percentage' ? base * Math.min(100, value) / 100 : value));
     }
 
+    // Nominal tampil dengan titik ribuan, persen boleh koma.
+    function discountValue($input, type) {
+        var text = String($input.val() || '');
+        return type === 'percentage' ? text.replace(',', '.') : text.replace(/\D/g, '');
+    }
+
     function prorate(amount, weights) {
         var sum = weights.reduce(function (a, b) { return a + b; }, 0);
         if (amount <= 0 || sum <= 0) return weights.map(function () { return 0; });
@@ -155,14 +172,14 @@ $(function () {
         var subtotal = 0, lines = [];
         $('#items tr').each(function () {
             var amount = $(this).data('price') * (parseInt($(this).find('.qty').val(), 10) || 0);
-            var cut = useDiscount ? discount(amount, $(this).find('.disc-type').val(), $(this).find('.disc-value').val()) : 0;
+            var cut = useDiscount ? discount(amount, $(this).find('.disc-type').val(), discountValue($(this).find('.disc-value'), $(this).find('.disc-type').val())) : 0;
             $(this).find('.line').text(fmt(amount - cut));
             subtotal += amount;
             lines.push({ dpp: amount - cut, type: $(this).data('pph') });
         });
         var after = lines.map(function (l) { return l.dpp; });
         var afterSum = after.reduce(function (a, b) { return a + b; }, 0);
-        var nota = useDiscount ? discount(afterSum, $('#nota-type').val(), $('#nota-value').val()) : 0;
+        var nota = useDiscount ? discount(afterSum, $('#nota-type').val(), discountValue($('#nota-value'), $('#nota-type').val())) : 0;
         prorate(nota, after).forEach(function (share, i) { lines[i].dpp -= share; });
 
         var dpp = afterSum - nota, pph22Dpp = 0, pph22 = 0, pph23 = 0;
@@ -198,9 +215,9 @@ $(function () {
             $('<td>').text(fmt(p.price)).appendTo($row);
             $('<td class="discount-only">').append(
                 $('<div class="input-group">').append(
-                    $('<input type="number" step="any" min="0" class="form-control disc-value">').attr('name', 'items[' + index + '][discount_value]'),
+                    $('<input type="text" inputmode="decimal" data-currency-input class="form-control disc-value" autocomplete="off">').attr({ name: 'items[' + index + '][discount_value]', 'data-currency-toggle': 'disc-type-' + index }),
                     $('<span class="input-group-btn" style="width:70px">').append(
-                        $('<select class="form-control disc-type"><option value="nominal">Rp</option><option value="percentage">%</option></select>').attr('name', 'items[' + index + '][discount_type]'))
+                        $('<select class="form-control disc-type"><option value="nominal">Rp</option><option value="percentage">%</option></select>').attr({ name: 'items[' + index + '][discount_type]', id: 'disc-type-' + index }))
                 )
             ).appendTo($row);
             $('<td class="line">').appendTo($row);
@@ -237,16 +254,21 @@ $(function () {
         $('#results').empty();
         $('#search').val('').focus();
     });
-    $('#use-discount, #use-tax, #force-pph22, #nota-type').on('change', recalc);
+    // Ganti Rp/% mengosongkan nilai agar angka lama tidak salah arti.
+    $('#nota-type').on('change', function () { $('#nota-value').val(''); recalc(); });
+    $('#use-discount, #use-tax, #force-pph22').on('change', recalc);
     $('#nota-value').on('input', recalc);
-    $('#items').on('change', '.disc-type', recalc).on('input', '.qty, .disc-value', recalc).on('click', '.remove', function () { $(this).closest('tr').remove(); recalc(); });
+    $('#items').on('change', '.disc-type', function () { $(this).closest('tr').find('.disc-value').val(''); recalc(); }).on('input', '.qty, .disc-value', recalc).on('click', '.remove', function () { $(this).closest('tr').remove(); recalc(); });
     $('#outlet').on('change', function () { $('#items, #results').empty(); recalc(); loadDivisions(); });
     $('#pay-full').on('click', function () { $('#paid').val(total); });
 
     $('#sale-form').on('submit', function (e) {
         var paid = Number($('#paid').val() || 0);
         if (!$('#items tr').length) { alert('Tambahkan minimal satu barang.'); return e.preventDefault(); }
-        if (!confirm(paid >= total ? 'Simpan penjualan LUNAS?' : 'Simpan sebagai TEMPO, sisa Rp ' + fmt(total - paid) + '?')) e.preventDefault();
+        if (!confirm(paid >= total ? 'Simpan penjualan LUNAS?' : 'Simpan sebagai TEMPO, sisa Rp ' + fmt(total - paid) + '?')) {
+            e.preventDefault();
+            window.initCurrencyInputs?.(this);
+        }
     });
 
     loadDivisions();

@@ -38,6 +38,12 @@ const shouldFormatAsCurrency = (input) => {
 };
 
 const normalizeCurrencyInput = (input, format = true) => {
+    // Mode persen: biarkan ketikan apa adanya (desimal boleh koma atau titik).
+    if (!shouldFormatAsCurrency(input)) {
+        if (!format) input.value = input.value.replace(",", ".").replace(/[^\d.]/g, "");
+        return;
+    }
+
     const number = parseIdNumber(input.value);
     if (number === null) {
         input.dataset.rawValue = "";
@@ -45,7 +51,7 @@ const normalizeCurrencyInput = (input, format = true) => {
     }
 
     input.dataset.rawValue = String(number);
-    if (format && shouldFormatAsCurrency(input)) {
+    if (format) {
         input.value = formatIdNumber(number, Number(input.dataset.currencyDecimals || 0));
     } else {
         input.value = String(number);
@@ -67,8 +73,14 @@ const initializeCurrencyInputs = (root = document) => {
 };
 
 document.addEventListener("input", (event) => {
-    if (event.target.matches?.("[data-currency-input]")) {
-        normalizeCurrencyInput(event.target, true);
+    const input = event.target;
+    if (input.matches?.("[data-currency-input]")) {
+        // Saat mengetik/menghapus, titik hanya pemisah ribuan ("10.00" = 1000, bukan 10).
+        const typing = event.inputType && event.inputType !== "insertFromPaste";
+        if (typing && !Number(input.dataset.currencyDecimals || 0) && shouldFormatAsCurrency(input)) {
+            input.value = input.value.replace(/[^\d-]/g, "");
+        }
+        normalizeCurrencyInput(input, true);
     }
 }, true);
 

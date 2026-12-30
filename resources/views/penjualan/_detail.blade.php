@@ -41,7 +41,11 @@
                 <tr><td>Voucher</td><td class="text-right">@currency($penjualan->voucher_total ?? 0)</td></tr>
                 <tr><th>Grand Total</th><th class="text-right">@currency($grand)</th></tr>
                 <tr><td>Dibayar</td><td class="text-right">@currency($penjualan->paid_amount ?? $penjualan->total ?? 0)</td></tr>
-                <tr><td>Kembalian</td><td class="text-right">@currency($penjualan->change_amount ?? 0)</td></tr>
+                @if ($penjualan->remaining > 0)
+                    <tr><th>Sisa</th><th class="text-right">@currency($penjualan->remaining)</th></tr>
+                @else
+                    <tr><td>Kembalian</td><td class="text-right">@currency($penjualan->change_amount ?? 0)</td></tr>
+                @endif
             </table>
             <div class="text-muted" style="font-size:12px;line-height:1.6">
                 Customer: <b>{{ $penjualan->customer?->name ?? 'Umum' }}</b><br>

@@ -318,6 +318,7 @@ class PenjualanController extends Controller
             'division_id' => 'nullable|integer',
             'customer_id' => 'nullable|exists:users,id',
             'paid_amount' => 'nullable|numeric|min:0',
+            'nota_type' => 'nullable|in:'.implode(',', array_keys(\App\Services\NotaNumberService::TYPES)),
             'due_date' => 'nullable|date',
             'payment_method_id' => 'nullable|integer|exists:payment_methods,id',
             'payment_reference' => 'nullable|string|max:255',
@@ -366,6 +367,7 @@ class PenjualanController extends Controller
             'outlet_id' => 'nullable|integer|exists:outlets,id',
             'customer_id' => 'nullable|exists:users,id',
             'salesman_id' => 'nullable',
+            'nota_type' => 'nullable|in:'.implode(',', array_keys(\App\Services\NotaNumberService::TYPES)),
             'paid_amount' => 'required|numeric|min:0',
             'payment_method_id' => 'nullable|integer|exists:payment_methods,id',
             'payment_method_name' => 'nullable|string|max:255',
@@ -427,12 +429,32 @@ class PenjualanController extends Controller
     {
         $this->authorizeSale($penjualan);
 
-        // paper=faktur -> faktur penjualan continuous form 9,5 x 11 inch (24,13 x 27,94 cm)
-        $view = request('paper') === 'faktur' ? 'penjualan.print-faktur' : 'penjualan.print';
+        // INV A4 sementara memakai layout faktur sampai template Arjuna/Decaa dipasang (Tahap G).
+        $view = in_array($penjualan->nota_type, ['arjuna', 'decaa'], true) ? 'penjualan.print-faktur' : 'penjualan.print';
 
         return view($view, [
             'penjualan' => $penjualan,
         ]);
+    }
+
+    /** Ganti jenis nota: semua role selain kasir, wajib alasan. */
+    public function changeNota(Request $request, Penjualan $penjualan, \App\Services\NotaNumberService $notaNumbers)
+    {
+        abort_if($request->user()->role === 'kasir', 403);
+        $this->authorizeSale($penjualan);
+
+        $data = $request->validate([
+            'nota_type' => 'required|in:'.implode(',', array_keys(\App\Services\NotaNumberService::TYPES)),
+            'reason' => 'required|string|max:255',
+        ]);
+
+        try {
+            $sale = $notaNumbers->changeType($penjualan, $data['nota_type'], $data['reason'], $request->user()->id);
+        } catch (RuntimeException $e) {
+            return back()->with('toast_error', $e->getMessage());
+        }
+
+        return redirect()->route('penjualan.show', $sale->id)->with('toast_success', 'Jenis nota diganti. Nomor: '.$sale->code);
     }
 
     // public function edit(Penjualan $penjualan)

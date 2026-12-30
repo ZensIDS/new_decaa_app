@@ -238,6 +238,11 @@
         <li class="{{ request()->is('penjualan*') ? 'active' : '' }}">
             <a href="{{ route('penjualan.index') }}"><i class="fa fa-file-text"></i><span>Penjualan</span></a>
         </li>
+        @if ($role !== 'kasir')
+        <li class="{{ request()->is('piutang*') ? 'active' : '' }}">
+            <a href="{{ route('piutang.index') }}"><i class="fa fa-money"></i><span>Daftar Piutang</span></a>
+        </li>
+        @endif
         @endif
 
         <li class="sidebar-divider"><span>RETUR &amp; LAPORAN</span></li>

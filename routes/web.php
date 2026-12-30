@@ -83,6 +83,9 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::get('/penjualan/products', [PenjualanController::class, 'products'])->name('penjualan.products');
     Route::resource('/penjualan', PenjualanController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
     Route::get('/penjualan/{penjualan}/print', [PenjualanController::class, 'print'])->name('penjualan.print');
+    Route::post('/penjualan/{penjualan}/nota', [PenjualanController::class, 'changeNota'])->name('penjualan.nota');
+    Route::get('/piutang', [\App\Http\Controllers\PiutangController::class, 'index'])->name('piutang.index');
+    Route::post('/penjualan/{penjualan}/pembayaran', [\App\Http\Controllers\PiutangController::class, 'store'])->name('penjualan.payments.store');
     Route::get('/refundPenjualan/invoices', [RefundPenjualanController::class, 'invoices'])->name('refundPenjualan.invoices');
     Route::get('/refundPenjualan/products', [RefundPenjualanController::class, 'products'])->name('refundPenjualan.products');
     Route::get('/refundPenjualan/stocks', [RefundPenjualanController::class, 'stocks'])->name('refundPenjualan.stocks');

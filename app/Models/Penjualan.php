@@ -11,6 +11,7 @@ class Penjualan extends Model
 
     protected $fillable = [
         'code',
+        'nota_type',
         'customer_id',
         'outlet_id',
         'division_id',
@@ -172,6 +173,26 @@ class Penjualan extends Model
     public function promotionApplications()
     {
         return $this->hasMany(PromotionApplication::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(PenjualanPayment::class);
+    }
+
+    /** Sisa piutang; 0 untuk nota lunas. */
+    public function getRemainingAttribute(): float
+    {
+        if (($this->payment_status ?? 'lunas') === 'lunas') {
+            return 0;
+        }
+
+        return max(0, (float) $this->grand_total - (float) $this->paid_amount);
+    }
+
+    public function getPaymentStatusLabelAttribute(): string
+    {
+        return ['belum' => 'Belum Lunas', 'sebagian' => 'Sebagian'][$this->payment_status] ?? 'Lunas';
     }
 
     public function paymentMethod()

@@ -5,28 +5,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Struk {{ $penjualan->code }}</title>
-    <script>
-        // Ingat pilihan kertas per-perangkat, jadi cetak otomatis dari kasir & Re-Print
-        // selalu langsung memakai ukuran terakhir (58 / 80 / faktur) tanpa harus klik lagi.
-        (function () {
-            try {
-                var url = new URL(window.location.href);
-                var chosen = url.searchParams.get('paper');
-                if (chosen === '58' || chosen === '80' || chosen === 'faktur') {
-                    window.localStorage.setItem('receipt-paper', chosen);
-                    return;
-                }
-                var saved = window.localStorage.getItem('receipt-paper');
-                if (saved === '58' || saved === '80' || saved === 'faktur') {
-                    url.searchParams.set('paper', saved);
-                    window.location.replace(url.toString());
-                }
-            } catch (e) {}
-        })();
-    </script>
     @php
         // Ukuran default kalau belum pernah memilih (ubah ke '80' jika mayoritas printer 80mm).
-        $defaultPaper = '58';
+        $defaultPaper = $penjualan->nota_type === 'struk80' ? '80' : '58';
         $paper = in_array(request('paper'), ['58', '80'], true) ? request('paper') : $defaultPaper;
         $paperWidth = $paper . 'mm';
         // Lebar area cetak NYATA printer thermal: POS-58 = 384 dot (~48mm), POS-80 = 576 dot (~72mm).
@@ -166,7 +147,12 @@
 
     <table class="totals">
         <tr><td class="label">{{ $penjualan->paymentMethod?->name ?? $penjualan->payment_method_name ?? 'Tunai' }}</td><td class="value">@currency($paidAmount)</td></tr>
+        @if ($penjualan->remaining > 0)
+        <tr><td class="label">Terbayar</td><td class="value">@currency($paidAmount)</td></tr>
+        <tr><td class="label">SISA</td><td class="value">@currency($penjualan->remaining)</td></tr>
+        @else
         <tr><td class="label">Kembali</td><td class="value">@currency($changeAmount)</td></tr>
+        @endif
         @if ($penjualan->payment_reference)<tr class="small"><td class="label">Ref.</td><td class="value">{{ $penjualan->payment_reference }}</td></tr>@endif
     </table>
 
@@ -185,7 +171,6 @@
         <div class="papers">
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80']) }}" class="{{ $paper === '80' ? 'active' : '' }}">Kertas 80mm</a>
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => 'faktur']) }}">Faktur</a>
         </div>
         <div class="tips">
             <b>Supaya pas di printer thermal:</b><br>

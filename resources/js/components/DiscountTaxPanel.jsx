@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { formatRupiah } from "../utils";
+import { formatIdNumber, formatRupiah } from "../utils";
 
 export const emptyAdjustment = {
     useDiscount: false,
@@ -10,19 +10,31 @@ export const emptyAdjustment = {
     items: {}, // { [productId]: { type, value } }
 };
 
+// Yang disimpan angka mentah; titik ribuan / koma desimal hanya tampilan.
+const cleanValue = (type, text) => {
+    if (type === "nominal") return text.replace(/\D/g, "");
+    const [whole, ...rest] = text.replace(",", ".").replace(/[^\d.]/g, "").split(".");
+    return rest.length ? `${whole}.${rest.join("")}` : whole;
+};
+
+const displayValue = (type, value) => {
+    if (value === "") return "";
+    return type === "nominal" ? formatIdNumber(Number(value)) : value.replace(".", ",");
+};
+
 const DiscountInput = ({ type, value, onChange, label }) => (
     <div className="input-group input-group-sm">
         <input
-            type="number"
-            min="0"
-            step="any"
+            type="text"
+            inputMode={type === "nominal" ? "numeric" : "decimal"}
+            autoComplete="off"
             className="form-control"
             aria-label={label}
-            value={value}
-            onChange={(event) => onChange({ type, value: event.target.value })}
+            value={displayValue(type, value)}
+            onChange={(event) => onChange({ type, value: cleanValue(type, event.target.value) })}
         />
         <span className="input-group-btn" style={{ width: 70 }}>
-            <select className="form-control input-sm" value={type} onChange={(event) => onChange({ type: event.target.value, value })}>
+            <select className="form-control input-sm" value={type} onChange={(event) => onChange({ type: event.target.value, value: "" })}>
                 <option value="nominal">Rp</option>
                 <option value="percentage">%</option>
             </select>

@@ -21,7 +21,8 @@ class CashierSaleService
         private readonly PriceCalculator $calculator,
         private readonly OutletStockService $stockService,
         private readonly PromotionService $promotionService,
-        private readonly SaleTaxCalculator $taxCalculator
+        private readonly SaleTaxCalculator $taxCalculator,
+        private readonly NotaNumberService $notaNumbers
     ) {}
 
     public function checkout(Authenticatable $user, array $data): Penjualan
@@ -194,15 +195,12 @@ class CashierSaleService
                 throw new RuntimeException('Uang Diterima (F9) kurang dari Grand Total.');
             }
 
-            $lastOrder = Penjualan::where('outlet_id', $outletId)
-                ->lockForUpdate()
-                ->latest('id')
-                ->first();
-            $nextNumber = $lastOrder ? ((int) preg_replace('/\D+/', '', (string) $lastOrder->code) + 1) : 1;
-            $code = 'INV'.str_pad((string) $nextNumber, 6, '0', STR_PAD_LEFT);
+            $notaType = $data['nota_type'] ?? NotaNumberService::DEFAULT_TYPE;
+            $issued = $this->notaNumbers->next($notaType, now());
 
             $order = Penjualan::create([
-                'code' => $code,
+                'code' => $issued['code'],
+                'nota_type' => $notaType,
                 'customer_id' => filled($data['customer_id'] ?? null)
                     ? $data['customer_id']
                     : \App\Models\User::defaultCustomer()->id,
@@ -236,6 +234,8 @@ class CashierSaleService
                 'payment_reference' => $data['payment_reference'] ?? null,
                 'status' => 'paid',
             ]);
+
+            $this->notaNumbers->record($order, $issued, $user->getAuthIdentifier());
 
             foreach ($allocations as $allocation) {
                 $product = $allocation['product'];
@@ -300,6 +300,20 @@ class CashierSaleService
 
             if (! $plain) {
                 $user->cart()->wherePivot('outlet_id', (string) $outletId)->detach();
+            }
+
+            // Nota tempo: DP menjadi pembayaran pertama di riwayat.
+            if ($paidAmount > 0 && $paidAmount < $grandTotal) {
+                $order->payments()->create([
+                    'paid_at' => today(),
+                    'amount' => $paidAmount,
+                    'payment_method_id' => $data['payment_method_id'] ?? null,
+                    'payment_method_name' => ! empty($data['payment_method_id'])
+                        ? \App\Models\PaymentMethod::find($data['payment_method_id'])?->name
+                        : 'Tunai',
+                    'reference' => $data['payment_reference'] ?? null,
+                    'user_id' => $user->getAuthIdentifier(),
+                ]);
             }
 
             return $order->load(['items.product', 'cashierShift', 'vouchers', 'promotionApplications.promotion', 'paymentMethod']);
