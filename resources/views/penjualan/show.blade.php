@@ -94,6 +94,24 @@
                                         <th colspan="4" class="text-sm text-right">Kode Voucher: {{ $penjualan->vouchers->pluck('code')->join(', ') }}</th>
                                     </tr>
                                 @endif
+                                @foreach ([
+                                    'Diskon Barang' => -$penjualan->item_discount_total,
+                                    'Diskon Nota' => -$penjualan->nota_discount_total,
+                                ] as $label => $value)
+                                    @if ($value != 0)
+                                        <tr><th colspan="4" class="text-sm text-right">{{ $label }} : -@currency(abs($value))</th></tr>
+                                    @endif
+                                @endforeach
+                                @if ($penjualan->use_tax)
+                                    <tr><th colspan="4" class="text-sm text-right">DPP : @currency($penjualan->dpp)</th></tr>
+                                    <tr><th colspan="4" class="text-sm text-right">PPN {{ $penjualan->ppn_rate }}% : @currency($penjualan->ppn_amount)</th></tr>
+                                    @if ($penjualan->pph22_amount > 0)
+                                        <tr><th colspan="4" class="text-sm text-right">PPh 22 : -@currency($penjualan->pph22_amount)</th></tr>
+                                    @endif
+                                    @if ($penjualan->pph23_amount > 0)
+                                        <tr><th colspan="4" class="text-sm text-right">PPh 23 : -@currency($penjualan->pph23_amount)</th></tr>
+                                    @endif
+                                @endif
                                 <tr>
                                     <th colspan="4" class="text-right">Grand Total : @currency($grandTotal)</th>
                                 </tr>

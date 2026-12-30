@@ -245,6 +245,7 @@
         window.POS_OUTLET_ID = @json($outlet->id);
         window.POS_PRODUCTS_URL = @json(route('outlet.products', ['outlet' => $outlet->id]));
         window.user = @json(auth()->user());
+        window.POS_TAX = @json($posTax);
     </script>
     @if ($cashierSession)
         @vite(['resources/js/pos.js'])

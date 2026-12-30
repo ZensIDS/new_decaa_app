@@ -35,6 +35,16 @@ class Penjualan extends Model
         'status',
         'payment_status',
         'due_date',
+        'use_tax',
+        'nota_discount_type',
+        'nota_discount_value',
+        'item_discount_total',
+        'nota_discount_total',
+        'dpp',
+        'ppn_rate',
+        'ppn_amount',
+        'pph22_amount',
+        'pph23_amount',
     ];
 
     protected $casts = [
@@ -46,6 +56,15 @@ class Penjualan extends Model
         'grand_total' => 'float',
         'paid_amount' => 'float',
         'change_amount' => 'float',
+        'use_tax' => 'boolean',
+        'nota_discount_value' => 'float',
+        'item_discount_total' => 'float',
+        'nota_discount_total' => 'float',
+        'dpp' => 'float',
+        'ppn_rate' => 'float',
+        'ppn_amount' => 'float',
+        'pph22_amount' => 'float',
+        'pph23_amount' => 'float',
     ];
 
     public function customer()

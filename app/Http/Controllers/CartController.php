@@ -86,6 +86,7 @@ class CartController extends Controller
             $firstPrice = $firstAllocation['price'] ?? null;
 
             $item->cashierPrice = $firstPrice;
+            $item->cashier_pph_type = $item->category?->pph_type ?? 'none';
             $item->cashier_base_subtotal = $baseSubtotal;
             $item->cashier_unit_price = $calculator->money($baseSubtotal / max(1, (int) $item->pivot->qty));
             $item->cashier_subtotal = $cashierSubtotal;

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\AppSetting;
 use App\Models\CashierSession;
+use App\Models\Category;
 use App\Models\OutletPrice;
 use App\Models\OwnerStock;
 use App\Models\Penjualan;
@@ -18,7 +20,8 @@ class CashierSaleService
     public function __construct(
         private readonly PriceCalculator $calculator,
         private readonly OutletStockService $stockService,
-        private readonly PromotionService $promotionService
+        private readonly PromotionService $promotionService,
+        private readonly SaleTaxCalculator $taxCalculator
     ) {}
 
     public function checkout(Authenticatable $user, array $data): Penjualan
@@ -140,7 +143,52 @@ class CashierSaleService
             }
 
             $voucherTotal = array_sum($voucherAmounts);
-            $grandTotal = max(0, $subtotal - $voucherTotal);
+
+            // Dihitung per produk (bukan per batch stok) supaya sama dengan perkiraan di form,
+            // lalu dibagi kembali ke tiap baris batch.
+            $groups = collect($allocations)->keys()->groupBy(fn ($index) => $allocations[$index]['product']->id);
+            $discounts = ! empty($data['use_discount']) ? collect($data['items'] ?? $data['item_discounts'] ?? [])->keyBy('product_id') : collect();
+            $taxLines = $groups->map(function ($indexes, $productId) use ($allocations, $lineBalances, $discounts) {
+                return [
+                    'amount' => (int) $indexes->sum(fn ($index) => $lineBalances[$index]),
+                    'pph_type' => $allocations[$indexes->first()]['product']->category?->pph_type ?? Category::PPH_NONE,
+                    'discount_type' => $discounts->get($productId)['discount_type'] ?? null,
+                    'discount_value' => $discounts->get($productId)['discount_value'] ?? 0,
+                ];
+            })->all();
+            $tax = $this->taxCalculator->calculate($taxLines, [
+                'discount_type' => ! empty($data['use_discount']) ? ($data['discount_type'] ?? null) : null,
+                'discount_value' => ! empty($data['use_discount']) ? ($data['discount_value'] ?? 0) : 0,
+                'use_tax' => ! empty($data['use_tax']),
+                'ppn_rate' => AppSetting::ppnRate(),
+                'force_pph22' => ! empty($data['force_pph22']),
+            ]);
+
+            foreach ($groups as $productId => $indexes) {
+                $line = $tax['lines'][$productId];
+                $balances = $indexes->mapWithKeys(fn ($index) => [$index => (int) $lineBalances[$index]])->all();
+                $item = $this->taxCalculator->prorate($line['item_discount'], $balances);
+                $rest = collect($balances)->map(fn ($balance, $index) => $balance - $item[$index])->all();
+                $nota = $this->taxCalculator->prorate($line['nota_discount'], $rest);
+                $dpp = collect($rest)->map(fn ($amount, $index) => $amount - $nota[$index])->all();
+                $ppn = $this->taxCalculator->prorate($line['ppn_amount'], $dpp);
+                $pph = $this->taxCalculator->prorate($line['pph_amount'], $dpp);
+
+                foreach ($indexes as $index) {
+                    $allocations[$index]['tax'] = [
+                        'voucher_discount' => $allocations[$index]['line_total'] - $balances[$index],
+                        'item_discount' => $item[$index],
+                        'nota_discount' => $nota[$index],
+                        'dpp' => $dpp[$index],
+                        'ppn_amount' => $ppn[$index],
+                        'pph_type' => $line['pph_type'],
+                        'pph_rate' => $line['pph_rate'],
+                        'pph_amount' => $pph[$index],
+                    ];
+                }
+            }
+
+            $grandTotal = $tax['grand_total'];
             $paidAmount = (float) ($data['paid_amount'] ?? 0);
             if (! $plain && $paidAmount < $grandTotal) {
                 throw new RuntimeException('Uang Diterima (F9) kurang dari Grand Total.');
@@ -173,6 +221,13 @@ class CashierSaleService
                 'discount_total' => $discountTotal,
                 'promotion_total' => $promotionTotal,
                 'voucher_total' => $voucherTotal,
+                'use_tax' => ! empty($data['use_tax']),
+                'nota_discount_type' => $tax['nota_discount_total'] > 0 ? $data['discount_type'] : null,
+                'nota_discount_value' => $tax['nota_discount_total'] > 0 ? $data['discount_value'] : 0,
+                ...\Illuminate\Support\Arr::only($tax, [
+                    'item_discount_total', 'nota_discount_total', 'dpp', 'ppn_rate',
+                    'ppn_amount', 'pph22_amount', 'pph23_amount',
+                ]),
                 'grand_total' => $grandTotal,
                 'paid_amount' => $paidAmount,
                 'change_amount' => max(0, $paidAmount - $grandTotal),
@@ -190,6 +245,7 @@ class CashierSaleService
 
                 $order->items()->create([
                     ...$price,
+                    ...$allocation['tax'],
                     // Snapshot HPP = biaya asli batch yang terjual (bukan HPP terbaru
                     // yang dipakai menghitung harga), supaya laba penjualan terbaca benar.
                     'hpp' => (float) ($ownerStock->hpp ?? $product->harga_beli ?? $price['hpp']),

@@ -6,6 +6,8 @@ import Barcodes from "./Barcodes.jsx";
 import CartTable from "./CartTable";
 import Gallery from "./Gallery";
 import { parseIdNumber } from "../utils";
+import { calculateSale } from "../sale-tax";
+import DiscountTaxPanel, { emptyAdjustment } from "./DiscountTaxPanel";
 
 const ProductSearchModal = ({ open, inputRef, search, onSearch, products, productsLoading, onAddProduct, onClose }) => {
     useEffect(() => {
@@ -62,6 +64,8 @@ const Cart = () => {
     const [paymentReference, setPaymentReference] = useState("");
     const [appliedVouchers, setAppliedVouchers] = useState([]);
     const [appliedPromotions, setAppliedPromotions] = useState([]);
+    const [adjustment, setAdjustment] = useState(emptyAdjustment);
+    const taxConfig = window.POS_TAX || { ppnRate: 11, pph22Min: 2000000 };
     const [barcode, setBarcode] = useState("");
     const [search, setSearch] = useState("");
     const [paidAmount, setPaidAmount] = useState("");
@@ -119,7 +123,7 @@ const Cart = () => {
 
     const getVoucherBreakdown = () => {
         const lineBalances = cart.map((item) => Number(item.cashier_subtotal ?? (Number(item.pivot.qty || 0) * Number(item.harga_jual || 0))));
-        return appliedVouchers.map((voucher) => {
+        const breakdown = appliedVouchers.map((voucher) => {
             const scopedProductIds = Array.isArray(voucher.product_ids) && voucher.product_ids.length
                 ? voucher.product_ids.map(Number)
                 : null;
@@ -143,11 +147,21 @@ const Cart = () => {
             });
             return { ...voucher, amount };
         });
+        return { breakdown, balances: lineBalances };
     };
 
-    const voucherBreakdown = getVoucherBreakdown();
+    const { breakdown: voucherBreakdown, balances: lineBalances } = getVoucherBreakdown();
     const voucherTotal = voucherBreakdown.reduce((sum, voucher) => sum + voucher.amount, 0);
-    const grandTotal = Math.max(0, getSubtotal() - voucherTotal);
+    const sale = calculateSale(
+        cart.map((item, index) => ({
+            amount: lineBalances[index],
+            pphType: item.cashier_pph_type,
+            discountType: adjustment.items[item.id]?.type,
+            discountValue: adjustment.items[item.id]?.value,
+        })),
+        { ...adjustment, ...taxConfig }
+    );
+    const grandTotal = sale.total;
 
     const loadCart = (promotionCodes = appliedPromotions.map((promotion) => promotion.code)) => {
         const params = new URLSearchParams({ outlet_id: outlet.id });
@@ -310,7 +324,10 @@ const Cart = () => {
 
     const emptyCart = () => {
         axios.post("/cart-empty", { _method: "DELETE", outlet_id: outlet.id })
-            .then(() => setCart([]));
+            .then(() => {
+                setCart([]);
+                setAdjustment(emptyAdjustment);
+            });
     };
 
     const holdTransaction = () => {
@@ -325,6 +342,7 @@ const Cart = () => {
         }).then(() => {
             setCart([]);
             setAppliedVouchers([]);
+            setAdjustment(emptyAdjustment);
             setErrorMessage("");
             barcodeRef.current?.focus();
         }).catch((error) => setErrorMessage(error.response?.data?.message || "Transaksi tidak dapat di-hold."));
@@ -353,6 +371,7 @@ const Cart = () => {
                 }).then(() => {
                     setCustomerId(customer || defaultCustomerIdRef.current);
                     setAppliedVouchers([]);
+                    setAdjustment(emptyAdjustment);
                     loadCart([]);
                     barcodeRef.current?.focus();
                 });
@@ -395,6 +414,7 @@ const Cart = () => {
         setCart([]);
         setAppliedVouchers([]);
         setAppliedPromotions([]);
+        setAdjustment(emptyAdjustment);
         setCustomerId(defaultCustomerIdRef.current);
         setPaymentMethodId("");
         setPaymentReference("");
@@ -443,6 +463,18 @@ const Cart = () => {
             payment_method_name: paymentMethodName,
             payment_reference: isCash ? null : paymentReference.trim() || null,
             voucher_codes: appliedVouchers.map((voucher) => voucher.code),
+            use_discount: adjustment.useDiscount,
+            discount_type: adjustment.notaType,
+            discount_value: Number(adjustment.notaValue) || 0,
+            item_discounts: cart
+                .filter((item) => Number(adjustment.items[item.id]?.value) > 0)
+                .map((item) => ({
+                    product_id: item.id,
+                    discount_type: adjustment.items[item.id].type,
+                    discount_value: Number(adjustment.items[item.id].value),
+                })),
+            use_tax: adjustment.useTax,
+            force_pph22: adjustment.forcePph22,
             promotion_codes: appliedPromotions.map((promotion) => promotion.code),
         }).then((response) => {
             window.localStorage.setItem("last-pos-sale", response.data.order.id);
@@ -539,7 +571,7 @@ const Cart = () => {
         };
         window.addEventListener("keydown", shortcut);
         return () => window.removeEventListener("keydown", shortcut);
-    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search]);
+    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search, adjustment]);
 
     return (
         <div className="row pos-cashier-layout">
@@ -575,6 +607,16 @@ const Cart = () => {
                         voucherBreakdown={voucherBreakdown}
                         voucherTotal={voucherTotal}
                         grandTotal={grandTotal}
+                        discountTaxPanel={(
+                            <DiscountTaxPanel
+                                cart={cart}
+                                adjustment={adjustment}
+                                onChange={setAdjustment}
+                                sale={sale}
+                                ppnRate={taxConfig.ppnRate}
+                                pph22Min={taxConfig.pph22Min}
+                            />
+                        )}
                         customers={customers}
                         customerId={customerId}
                         setCustomerId={setCustomerId}

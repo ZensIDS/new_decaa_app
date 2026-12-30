@@ -1,6 +1,6 @@
 # Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
 
-Status: **Tahap D sudah dikirim, menunggu uji.**
+Status: **Tahap E (form biasa dan kasir) sudah dikirim, menunggu uji.**
 
 ## Aturan kerja
 - Todolist sudah di-OK.
@@ -76,13 +76,13 @@ Status: **Tahap D sudah dikirim, menunggu uji.**
 - [x] Sesuaikan cek harga, label, export All Stock
 
 ## Tahap E: Diskon & Pajak di Penjualan (form biasa dan kasir)
-- [ ] Checkbox Diskon (per barang dan per nota, Rp / %) dan checkbox Pajak
-- [ ] Pengaturan tarif PPN
-- [ ] Hitung di server: subtotal → rafaksi → voucher → diskon barang → diskon nota → DPP → PPN → PPh
-- [ ] Opsi "tetap hitung PPh 22" bila di bawah Rp2 juta
-- [ ] Simpan snapshot: diskon, DPP, tarif dan nilai PPN, PPh per barang
+- [x] Checkbox Diskon (per barang dan per nota, Rp / %) dan checkbox Pajak
+- [x] Pengaturan tarif PPN
+- [x] Hitung di server: subtotal → rafaksi → voucher → diskon barang → diskon nota → DPP → PPN → PPh
+- [x] Opsi "tetap hitung PPh 22" bila di bawah Rp2 juta
+- [x] Simpan snapshot: diskon, DPP, tarif dan nilai PPN, PPh per barang
 - [ ] Yang tidak dicentang tidak muncul sama sekali di nota
-- [ ] Sesuaikan BON/hold, kembalian, closing kasir
+- [x] Sesuaikan BON/hold, kembalian, closing kasir
 
 ## Tahap E2: Piutang
 - [ ] Tabel pembayaran penjualan (tanggal, nominal, metode, referensi, pencatat)

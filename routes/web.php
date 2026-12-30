@@ -70,6 +70,8 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::get('/dashboard/sales-data', [DashboardController::class, 'salesData'])->name('dashboard.sales-data');
     Route::get('/setting', [DashboardController::class, 'setting'])->name('setting');
     Route::post('/setting-store', [DashboardController::class, 'store'])->name('setting.store');
+    Route::get('/pengaturan-pajak', [\App\Http\Controllers\TaxSettingController::class, 'edit'])->name('pengaturan.pajak');
+    Route::put('/pengaturan-pajak', [\App\Http\Controllers\TaxSettingController::class, 'update'])->name('pengaturan.pajak.update');
     Route::get('/get-customer/{penjualan_id}', [CustomerController::class, 'getCustomer']);
     Route::get('/penjualan-detail/{penjualan_id}/items', [PenjualanController::class, 'getItems']);
     // Halaman /penjualan (Tahap 2): rute statis harus didaftarkan SEBELUM resource,

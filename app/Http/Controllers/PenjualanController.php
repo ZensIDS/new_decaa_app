@@ -15,7 +15,9 @@ use App\Services\LatestHpp;
 use App\Services\PriceCalculator;
 use App\Models\Stock;
 use App\Models\Voucher;
+use App\Models\AppSetting;
 use App\Services\CashierSaleService;
+use App\Services\SaleTaxCalculator;
 use App\Exports\PenjualanRekapExport;
 use App\Services\OutletLaporanService;
 use App\Services\SaleDeletionService;
@@ -269,6 +271,8 @@ class PenjualanController extends Controller
             ]),
             'customers' => User::where('role', 'customer')->orderBy('name')->get(['id', 'name']),
             'methods' => PaymentMethod::orderBy('name')->get(['id', 'name']),
+            'ppnRate' => AppSetting::ppnRate(),
+            'pph22Min' => SaleTaxCalculator::PPH22_MIN_DPP,
         ]);
     }
 
@@ -285,7 +289,7 @@ class PenjualanController extends Controller
 
         $products = Product::whereIn('id', $stocks->keys())
             ->where(fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%"))
-            ->orderBy('name')->limit(20)->get();
+            ->with('category:id,pph_type')->orderBy('name')->limit(20)->get();
         $rules = OutletPrice::where('outlet_id', $outletId)->currentlyActive()->get()->keyBy('product_id');
         $hpp = $latestHpp->forProducts($outletId, $products->pluck('id'));
 
@@ -294,6 +298,7 @@ class PenjualanController extends Controller
             'name' => $p->name,
             'code' => $p->code,
             'stock' => (int) $stocks[$p->id],
+            'pph_type' => $p->category?->pph_type ?? 'none',
             'price' => $calculator->calculateItem($hpp[$p->id] ?? 0.0, $rules->get($p->id), $p)['price'],
         ])->values());
     }
@@ -319,6 +324,13 @@ class PenjualanController extends Controller
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|exists:products,id',
             'items.*.qty' => 'required|integer|min:1',
+            'items.*.discount_type' => 'nullable|in:nominal,percentage',
+            'items.*.discount_value' => 'nullable|numeric|min:0',
+            'use_discount' => 'nullable|boolean',
+            'discount_type' => 'nullable|required_with:discount_value|in:nominal,percentage',
+            'discount_value' => 'nullable|numeric|min:0',
+            'use_tax' => 'nullable|boolean',
+            'force_pph22' => 'nullable|boolean',
         ], ['items.required' => 'Tambahkan minimal satu barang.']);
 
         $user = $request->user();
@@ -362,6 +374,15 @@ class PenjualanController extends Controller
             'voucher_codes.*' => 'string|max:100',
             'promotion_codes' => 'nullable|array',
             'promotion_codes.*' => 'string|max:100',
+            'use_discount' => 'nullable|boolean',
+            'discount_type' => 'nullable|required_with:discount_value|in:nominal,percentage',
+            'discount_value' => 'nullable|numeric|min:0',
+            'item_discounts' => 'nullable|array',
+            'item_discounts.*.product_id' => 'required|integer',
+            'item_discounts.*.discount_type' => 'required|in:nominal,percentage',
+            'item_discounts.*.discount_value' => 'required|numeric|min:0',
+            'use_tax' => 'nullable|boolean',
+            'force_pph22' => 'nullable|boolean',
         ]);
 
         // Kasir / staff outlet hanya boleh bertransaksi di outletnya sendiri.

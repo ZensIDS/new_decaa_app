@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\OutletRequest;
+use App\Models\AppSetting;
 use App\Models\CashierSession;
+use App\Services\SaleTaxCalculator;
 use App\Models\Kas;
 use App\Models\Outlet;
 use App\Support\OutletAccess;
@@ -81,6 +83,10 @@ class OutletController extends Controller
             ->first();
 
         return view('outlets.show', [
+            'posTax' => [
+                'ppnRate' => AppSetting::ppnRate(),
+                'pph22Min' => SaleTaxCalculator::PPH22_MIN_DPP,
+            ],
             'divisions' => $request->user()->allowedDivisions($outlet->id),
             'currentDivision' => SaleDivision::current($request->user(), $outlet->id),
             'outlet' => $outlet,

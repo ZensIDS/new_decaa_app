@@ -45,6 +45,14 @@ class PenjualanItem extends Model
         'outlet_surcharge',
         'outlet_adjustment_type',
         'outlet_adjustment_value',
+        'pph_type',
+        'voucher_discount',
+        'item_discount',
+        'nota_discount',
+        'dpp',
+        'ppn_amount',
+        'pph_rate',
+        'pph_amount',
     ];
 
     protected $casts = [
@@ -69,6 +77,13 @@ class PenjualanItem extends Model
         'base_subtotal' => 'float',
         'promotion_discount' => 'float',
         'promotion_details' => 'array',
+        'voucher_discount' => 'float',
+        'item_discount' => 'float',
+        'nota_discount' => 'float',
+        'dpp' => 'float',
+        'ppn_amount' => 'float',
+        'pph_rate' => 'float',
+        'pph_amount' => 'float',
     ];
 
     public function penjualan()

@@ -36,6 +36,12 @@
         </li>
         @endif
 
+        @if ($me->isSuperadmin())
+        <li class="{{ request()->is('pengaturan-pajak') ? 'active' : '' }}">
+            <a href="{{ route('pengaturan.pajak') }}"><i class="fa fa-percent"></i><span>Pengaturan Pajak</span></a>
+        </li>
+        @endif
+
         {{-- Permintaan Hapus (khusus superadmin, K3) + badge jumlah yang menunggu --}}
         @if ($me->canApproveDeletion())
         @php $pendingDeletions = rescue(fn () => \App\Models\DeletionRequest::pendingCount(), 0, false); @endphp

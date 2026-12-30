@@ -28,6 +28,7 @@ const CartTable = ({
     voucherBreakdown,
     voucherTotal,
     grandTotal,
+    discountTaxPanel,
     customers,
     customerId,
     setCustomerId,
@@ -219,6 +220,7 @@ const CartTable = ({
                     {formatRupiah(grandTotal)}
                 </div>
             </div>
+            {discountTaxPanel}
             <Vouchers
                 appliedVouchers={appliedVouchers}
                 onAddVoucher={onAddVoucher}

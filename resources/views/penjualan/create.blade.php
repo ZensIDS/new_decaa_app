@@ -41,12 +41,42 @@
                     <div id="results" class="list-group" style="position:absolute;z-index:20;width:100%;max-height:260px;overflow:auto;"></div>
                 </div>
 
+                <div class="form-group">
+                    <label class="checkbox-inline"><input type="checkbox" name="use_discount" id="use-discount" value="1" {{ old('use_discount') ? 'checked' : '' }}> Diskon</label>
+                    <label class="checkbox-inline"><input type="checkbox" name="use_tax" id="use-tax" value="1" {{ old('use_tax') ? 'checked' : '' }}> Pajak (PPN {{ $ppnRate }}% &amp; PPh)</label>
+                    <label class="checkbox-inline tax-only" id="force-wrap"><input type="checkbox" name="force_pph22" id="force-pph22" value="1" {{ old('force_pph22') ? 'checked' : '' }}> Tetap hitung PPh 22 walau di bawah Rp{{ number_format($pph22Min, 0, ',', '.') }}</label>
+                </div>
+
                 <div class="table-responsive">
                     <table class="table table-bordered">
-                        <thead><tr><th>Barang</th><th style="width:110px;">Qty</th><th>Harga</th><th>Jumlah</th><th style="width:50px;"></th></tr></thead>
+                        <thead><tr><th>Barang</th><th style="width:110px;">Qty</th><th>Harga</th><th class="discount-only" style="width:220px;">Diskon barang</th><th>Jumlah</th><th style="width:50px;"></th></tr></thead>
                         <tbody id="items"></tbody>
-                        <tfoot><tr><th colspan="3" class="text-right">Perkiraan total</th><th id="total">0</th><th></th></tr></tfoot>
-                    </table>
+                        </table>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 discount-only">
+                        <label>Diskon nota</label>
+                        <div class="row">
+                            <div class="col-xs-5">
+                                <select name="discount_type" id="nota-type" class="form-control">
+                                    <option value="nominal">Rp</option>
+                                    <option value="percentage" {{ old('discount_type') === 'percentage' ? 'selected' : '' }}>%</option>
+                                </select>
+                            </div>
+                            <div class="col-xs-7"><input type="number" step="any" min="0" name="discount_value" id="nota-value" class="form-control" value="{{ old('discount_value') }}"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 pull-right">
+                        <table class="table table-condensed text-right">
+                            <tr><th>Subtotal</th><td id="sum-subtotal">0</td></tr>
+                            <tr class="discount-only"><th>Diskon</th><td id="sum-discount">0</td></tr>
+                            <tr class="tax-only"><th>DPP</th><td id="sum-dpp">0</td></tr>
+                            <tr class="tax-only"><th>PPN {{ $ppnRate }}%</th><td id="sum-ppn">0</td></tr>
+                            <tr class="tax-only"><th>PPh 22</th><td id="sum-pph22">0</td></tr>
+                            <tr class="tax-only"><th>PPh 23</th><td id="sum-pph23">0</td></tr>
+                            <tr><th>Perkiraan total</th><th class="text-right" id="total">0</th></tr>
+                        </table>
+                    </div>
                 </div>
                 <p class="help-block">Total akhir dihitung server, termasuk promo yang berlaku.</p>
 
@@ -97,13 +127,63 @@ $(function () {
         list.forEach(function (x) { $d.append(new Option(x.name, x.id, false, x.id === oldDivision)); });
     }
 
+    var ppnRate = @json($ppnRate), pph22Min = @json($pph22Min);
+
+    // Sama dengan App\Services\SaleTaxCalculator (server tetap penentu akhir).
+    function discount(base, type, value) {
+        value = Math.max(0, Number(value) || 0);
+        return Math.min(base, Math.round(type === 'percentage' ? base * Math.min(100, value) / 100 : value));
+    }
+
+    function prorate(amount, weights) {
+        var sum = weights.reduce(function (a, b) { return a + b; }, 0);
+        if (amount <= 0 || sum <= 0) return weights.map(function () { return 0; });
+        var exact = weights.map(function (w) { return amount * w / sum; });
+        var shares = exact.map(Math.floor);
+        var left = amount - shares.reduce(function (a, b) { return a + b; }, 0);
+        exact.map(function (v, i) { return [v - shares[i], i]; })
+            .sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; })
+            .slice(0, left).forEach(function (x) { shares[x[1]]++; });
+        return shares;
+    }
+
     function recalc() {
-        total = 0;
+        var useDiscount = $('#use-discount').prop('checked'), useTax = $('#use-tax').prop('checked');
+        $('.discount-only').toggle(useDiscount);
+        $('.tax-only').toggle(useTax);
+
+        var subtotal = 0, lines = [];
         $('#items tr').each(function () {
-            var line = $(this).data('price') * (parseInt($(this).find('.qty').val(), 10) || 0);
-            $(this).find('.line').text(fmt(line));
-            total += line;
+            var amount = $(this).data('price') * (parseInt($(this).find('.qty').val(), 10) || 0);
+            var cut = useDiscount ? discount(amount, $(this).find('.disc-type').val(), $(this).find('.disc-value').val()) : 0;
+            $(this).find('.line').text(fmt(amount - cut));
+            subtotal += amount;
+            lines.push({ dpp: amount - cut, type: $(this).data('pph') });
         });
+        var after = lines.map(function (l) { return l.dpp; });
+        var afterSum = after.reduce(function (a, b) { return a + b; }, 0);
+        var nota = useDiscount ? discount(afterSum, $('#nota-type').val(), $('#nota-value').val()) : 0;
+        prorate(nota, after).forEach(function (share, i) { lines[i].dpp -= share; });
+
+        var dpp = afterSum - nota, pph22Dpp = 0, pph22 = 0, pph23 = 0;
+        lines.forEach(function (l) { if (l.type === 'pph22') pph22Dpp += l.dpp; });
+        var apply22 = pph22Dpp > pph22Min || $('#force-pph22').prop('checked');
+        if (useTax) {
+            lines.forEach(function (l) {
+                if (l.type === 'pph22' && apply22) pph22 += Math.round(l.dpp * 1.5 / 100);
+                if (l.type === 'pph23') pph23 += Math.round(l.dpp * 2 / 100);
+            });
+        }
+        var ppn = useTax ? Math.round(dpp * ppnRate / 100) : 0;
+        $('#force-wrap').toggle(useTax && pph22Dpp > 0 && pph22Dpp <= pph22Min);
+        total = dpp + ppn - pph22 - pph23;
+
+        $('#sum-subtotal').text(fmt(subtotal));
+        $('#sum-discount').text('-' + fmt(subtotal - dpp));
+        $('#sum-dpp').text(fmt(dpp));
+        $('#sum-ppn').text(fmt(ppn));
+        $('#sum-pph22').text('-' + fmt(pph22));
+        $('#sum-pph23').text('-' + fmt(pph23));
         $('#total').text(fmt(total));
     }
 
@@ -112,10 +192,17 @@ $(function () {
         if ($row.length) {
             $row.find('.qty').val(function (i, v) { return (parseInt(v, 10) || 0) + 1; });
         } else {
-            $row = $('<tr>').attr('data-id', p.id).data('price', p.price);
+            $row = $('<tr>').attr('data-id', p.id).data('price', p.price).data('pph', p.pph_type);
             $('<td>').text(p.name).append($('<input type="hidden">').attr('name', 'items[' + index + '][product_id]').val(p.id)).appendTo($row);
             $('<td>').append($('<input type="number" class="form-control qty" min="1" required>').attr({ name: 'items[' + index + '][qty]', max: p.stock }).val(1)).appendTo($row);
             $('<td>').text(fmt(p.price)).appendTo($row);
+            $('<td class="discount-only">').append(
+                $('<div class="input-group">').append(
+                    $('<input type="number" step="any" min="0" class="form-control disc-value">').attr('name', 'items[' + index + '][discount_value]'),
+                    $('<span class="input-group-btn" style="width:70px">').append(
+                        $('<select class="form-control disc-type"><option value="nominal">Rp</option><option value="percentage">%</option></select>').attr('name', 'items[' + index + '][discount_type]'))
+                )
+            ).appendTo($row);
             $('<td class="line">').appendTo($row);
             $('<td><button type="button" class="btn btn-xs btn-danger remove"><i class="fa fa-trash"></i></button></td>').appendTo($row);
             $('#items').append($row);
@@ -150,7 +237,9 @@ $(function () {
         $('#results').empty();
         $('#search').val('').focus();
     });
-    $('#items').on('input', '.qty', recalc).on('click', '.remove', function () { $(this).closest('tr').remove(); recalc(); });
+    $('#use-discount, #use-tax, #force-pph22, #nota-type').on('change', recalc);
+    $('#nota-value').on('input', recalc);
+    $('#items').on('change', '.disc-type', recalc).on('input', '.qty, .disc-value', recalc).on('click', '.remove', function () { $(this).closest('tr').remove(); recalc(); });
     $('#outlet').on('change', function () { $('#items, #results').empty(); recalc(); loadDivisions(); });
     $('#pay-full').on('click', function () { $('#paid').val(total); });
 
@@ -161,6 +250,7 @@ $(function () {
     });
 
     loadDivisions();
+    recalc();
 });
 </script>
 @endsection
