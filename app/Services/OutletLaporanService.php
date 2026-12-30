@@ -311,14 +311,9 @@ class OutletLaporanService
             ->when($outletId, fn ($query) => $query->where('owner_id', $outletId))
             ->orderBy('owner_id')->orderBy('product_id')->orderBy('id')->get();
 
-        $prices = OutletPrice::query()
-            ->currentlyActive()
-            ->when($outletId, fn ($query) => $query->where('outlet_id', $outletId))
-            ->get()->keyBy(fn ($price) => $price->outlet_id.'-'.$price->product_id);
-
         // A barcode is the product code. Merge all owner-stock batches for
         // the same outlet/product so the report never falls back to SKU rows.
-        $rows = $stocks->groupBy(fn ($stock) => $stock->owner_id.'-'.$stock->product_id)->map(function ($stockRows) use ($prices) {
+        $rows = $stocks->groupBy(fn ($stock) => $stock->owner_id.'-'.$stock->product_id)->map(function ($stockRows) {
             $stock = $stockRows->first();
             $qty = (float) $stockRows->sum('qty');
             $stockValue = (float) $stockRows->sum(function ($row) {
@@ -329,9 +324,6 @@ class OutletLaporanService
             $hpp = $qty > 0
                 ? $stockValue / $qty
                 : (float) ($stock->hpp ?? $stock->stock?->harga_beli ?? $stock->product?->harga_beli ?? 0);
-            $price = $prices->get($stock->owner_id.'-'.$stock->product_id);
-            $tax = $this->taxAmount($hpp, $price?->pajak_type, $price?->pajak_value);
-            $hppAfterTax = $hpp + $tax;
 
             return [
                 'outlet_id' => $stock->owner_id,
@@ -342,10 +334,7 @@ class OutletLaporanService
                 'qty' => $qty,
                 'satuan' => $stock->product?->satuan ?? 'PCS',
                 'hpp' => $hpp,
-                'tax' => $tax,
-                'hpp_after_tax' => $hppAfterTax,
-                'inventory_before_tax' => $hpp * $qty,
-                'inventory_after_tax' => $hppAfterTax * $qty,
+                'inventory' => $hpp * $qty,
             ];
         })->values();
         $rows = $this->withRowSpans($rows, ['outlet'], ['outlet_id']);
@@ -353,8 +342,7 @@ class OutletLaporanService
         return [
             'rows' => $rows,
             'summary' => [
-                'total_persediaan_sebelum_pajak' => (float) $rows->sum('inventory_before_tax'),
-                'total_persediaan_setelah_pajak' => (float) $rows->sum('inventory_after_tax'),
+                'total_persediaan' => (float) $rows->sum('inventory'),
                 'total_qty' => (float) $rows->sum('qty'),
             ],
             ...$this->filters($request),
@@ -702,15 +690,5 @@ class OutletLaporanService
                 });
             })
             ->sum('cash_removed');
-    }
-
-    protected function taxAmount(float $hpp, ?string $type, $value): float
-    {
-        $value = max(0, (float) ($value ?? 0));
-        if (strtolower((string) $type) === 'percentage') {
-            return round($hpp * min(100, $value) / 100, 2);
-        }
-
-        return round($value, 2);
     }
 }

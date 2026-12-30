@@ -12,7 +12,7 @@
                 <div class="alert alert-info">
                     Halaman ini <strong>tidak menambah atau mengurangi stok</strong>.
                     Gunanya mengatur harga aktif POS dengan urutan:
-                    HPP → Pajak → HPP Setelah Pajak → Diskon Reguler → Diskon Tambahan → Margin →
+                    HPP → Diskon Reguler → Diskon Tambahan → Margin →
                     Harga Aktif → Diskon Toko → Penyesuaian Outlet → Harga Netto.
                 </div>
                 <a class="btn btn-success" href="{{ route('outlet-prices.create') }}"><i class="fa fa-plus"></i> Tambah Aturan
@@ -63,7 +63,6 @@
                             <th>Diskon Tambahan</th>
                             <th>Margin</th>
                             <th>Diskon Toko</th>
-                            <th>Pajak</th>
                             <th>Penyesuaian Outlet</th>
                             <th>Aksi</th>
                         </tr>
@@ -87,7 +86,7 @@
                                 <td>{{ $price->product?->code }} — {{ $price->product?->name }}</td>
                                 <td>
                                     <del>@currency($price->print_price_strike ?? 0)</del>
-                                    <small class="text-muted">HPP: @currency($price->print_price_hpp_after_tax ?? 0) + Margin: @currency($price->print_price_margin ?? 0)</small>
+                                    <small class="text-muted">HPP: @currency($price->print_price_hpp ?? 0) + Margin: @currency($price->print_price_margin ?? 0)</small>
                                 </td>
                                 <td><strong>@currency($price->print_price_net ?? 0)</strong></td>
                                 <td>{{ $price->disc_brand_value }}{{ $price->disc_brand_type === 'percentage' ? '%' : '' }}
@@ -97,7 +96,6 @@
                                 <td>{{ $price->margin_value }}{{ $price->margin_type === 'percentage' ? '%' : '' }}</td>
                                 <td>{{ $price->disc_toko_value ?? 0 }}{{ $price->disc_toko_type === 'percentage' ? '%' : '' }}
                                 </td>
-                                <td>{{ $price->pajak_value ?? 0 }}{{ $price->pajak_type === 'percentage' ? '%' : '' }}</td>
                                 <td>{{ $price->outlet_adjustment_value ?? 0 }}{{ $price->outlet_adjustment_type === 'percentage' ? '%' : '' }}</td>
                                 <td><a class="btn btn-xs btn-warning"
                                         href="{{ route('outlet-prices.edit', $price) }}">Edit</a>
@@ -111,7 +109,7 @@
                                  Pesan kosong ditangani DataTables lewat language.emptyTable. --}}
                             @unless ($selectedOutletId)
                                 <tr>
-                                    <td colspan="11" class="text-center">Pilih outlet terlebih dahulu untuk melihat master harga.</td>
+                                    <td colspan="10" class="text-center">Pilih outlet terlebih dahulu untuk melihat master harga.</td>
                                 </tr>
                             @endunless
                         @endforelse

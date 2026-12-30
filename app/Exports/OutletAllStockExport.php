@@ -57,10 +57,7 @@ class OutletAllStockExport extends RequestReportExport
             self::col('Qty', 'qty', 10),
             self::col('Satuan', 'center', 10),
             self::col('HPP', 'money', 15),
-            self::col('Pajak', 'money', 13),
-            self::col('HPP + Pajak', 'money', 15),
-            self::col('Persediaan Sebelum Pajak', 'money', 20, ['sum' => true]),
-            self::col('Persediaan Setelah Pajak', 'money', 20, ['sum' => true]),
+            self::col('Total Persediaan', 'money', 20, ['sum' => true]),
         ];
     }
 
@@ -75,10 +72,7 @@ class OutletAllStockExport extends RequestReportExport
                 $r['qty'] ?? 0,
                 $r['satuan'] ?? 'PCS',
                 $r['hpp'] ?? 0,
-                $r['tax'] ?? 0,
-                $r['hpp_after_tax'] ?? 0,
-                $r['inventory_before_tax'] ?? 0,
-                $r['inventory_after_tax'] ?? 0,
+                $r['inventory'] ?? 0,
             ];
         }
     }

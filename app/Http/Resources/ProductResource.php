@@ -56,8 +56,6 @@ class ProductResource extends JsonResource
             'price_rule' => $priceRule ? [
                 'disc_brand_type' => $priceRule->disc_brand_type,
                 'disc_brand_value' => $priceRule->disc_brand_value,
-                'pajak_type' => $priceRule->pajak_type,
-                'pajak_value' => $priceRule->pajak_value,
                 'disc_tambahan_type' => $priceRule->disc_tambahan_type,
                 'disc_tambahan_value' => $priceRule->disc_tambahan_value,
                 'margin_type' => $priceRule->margin_type,

@@ -15,8 +15,6 @@ class OutletPrice extends Model
         'product_id',
         'disc_brand_type',
         'disc_brand_value',
-        'pajak_type',
-        'pajak_value',
         'disc_tambahan_type',
         'disc_tambahan_value',
         'margin_type',
@@ -33,7 +31,6 @@ class OutletPrice extends Model
 
     protected $casts = [
         'disc_brand_value' => 'float',
-        'pajak_value' => 'float',
         'disc_tambahan_value' => 'float',
         'margin_value' => 'float',
         'disc_toko_value' => 'float',

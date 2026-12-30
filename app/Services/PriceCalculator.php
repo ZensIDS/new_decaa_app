@@ -44,15 +44,10 @@ class PriceCalculator
             ];
         }
 
-        $taxType = $rule->pajak_type ?: 'nominal';
-        $taxValue = (float) ($rule->pajak_value ?? 0);
-        $taxAmount = $this->additionAmount($hpp, $taxType, $taxValue);
-        $hppSetelahPajak = $this->money($hpp + $taxAmount);
-
         $brandType = $rule->disc_brand_type ?: 'nominal';
         $brandValue = (float) ($rule->disc_brand_value ?? 0);
-        $brandAmount = $this->discountAmount($hppSetelahPajak, $brandType, $brandValue);
-        $hargaAkhir = max(0, $this->money($hppSetelahPajak - $brandAmount));
+        $brandAmount = $this->discountAmount($hpp, $brandType, $brandValue);
+        $hargaAkhir = max(0, $this->money($hpp - $brandAmount));
 
         $additionalType = $rule->disc_tambahan_type ?: 'nominal';
         $additionalValue = (float) ($rule->disc_tambahan_value ?? 0);
@@ -76,10 +71,12 @@ class PriceCalculator
 
         return [
             'hpp' => $hpp,
-            'pajak_type' => $taxType,
-            'pajak_value' => $taxValue,
-            'pajak_amount' => $taxAmount,
-            'hpp_setelah_pajak' => $hppSetelahPajak,
+            // Pajak tidak lagi bagian dari master harga (dihitung di penjualan).
+            // Kunci ini dipertahankan untuk kolom snapshot penjualan_items.
+            'pajak_type' => 'nominal',
+            'pajak_value' => 0,
+            'pajak_amount' => 0,
+            'hpp_setelah_pajak' => $hpp,
             'harga_akhir' => $hargaAkhir,
             'disc_brand_type' => $brandType,
             'disc_brand_value' => $brandValue,

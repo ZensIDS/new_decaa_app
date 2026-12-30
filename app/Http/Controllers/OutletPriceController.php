@@ -45,10 +45,10 @@ class OutletPriceController extends Controller
                     $product
                 );
 
-                $price->setAttribute('print_price_hpp_after_tax', $calculated['hpp_setelah_pajak']);
+                $price->setAttribute('print_price_hpp', $calculated['hpp']);
                 $price->setAttribute('print_price_margin', $calculated['margin_amount']);
                 $price->setAttribute('print_price_strike', $calculator->money(
-                    $calculated['hpp_setelah_pajak'] + $calculated['margin_amount']
+                    $calculated['hpp'] + $calculated['margin_amount']
                 ));
                 $price->setAttribute('print_price_net', $calculated['price']);
             });
@@ -67,8 +67,6 @@ class OutletPriceController extends Controller
         return view('outlet-prices.form', [
             'price' => new OutletPrice([
                 'disc_brand_type' => 'nominal',
-                'pajak_type' => 'percentage',
-                'pajak_value' => 0,
                 'disc_tambahan_type' => 'nominal',
                 'disc_tambahan_value' => 0,
                 'margin_type' => 'percentage',

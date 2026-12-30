@@ -89,8 +89,8 @@ class CashierPrintController extends Controller
                 $rule,
                 $product
             );
-            $priceStrike = $calculator->money($price['hpp_setelah_pajak'] + $price['margin_amount']);
-            $product->setAttribute('print_price_hpp_after_tax', $price['hpp_setelah_pajak']);
+            $priceStrike = $calculator->money($price['hpp'] + $price['margin_amount']);
+            $product->setAttribute('print_price_hpp', $price['hpp']);
             $product->setAttribute('print_price_margin', $price['margin_amount']);
             $product->setAttribute('print_price_strike', $priceStrike);
             $product->setAttribute('print_price_net', $price['price']);

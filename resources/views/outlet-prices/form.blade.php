@@ -5,7 +5,6 @@
     $additionalType = old('disc_tambahan_type', $price->disc_tambahan_type ?: 'nominal');
     $marginType = old('margin_type', $price->margin_type ?: 'percentage');
     $storeDiscType = old('disc_toko_type', $price->disc_toko_type ?: 'nominal');
-    $taxType = old('pajak_type', $price->pajak_type ?: 'percentage');
     $adjustmentType = old('outlet_adjustment_type', $price->outlet_adjustment_type ?: 'nominal');
 @endphp
 
@@ -97,7 +96,7 @@
                                 <div class="row">
                                     <div class="col-sm-4">
                                         <h4 style="margin-top:0"><span class="label label-info">1</span> Diskon Reguler</h4>
-                                        <p class="text-muted small">Diskon brand. Mengurangi HPP setelah pajak sebelum diskon tambahan dan margin.</p>
+                                        <p class="text-muted small">Diskon brand. Mengurangi HPP sebelum diskon tambahan dan margin.</p>
                                     </div>
                                     <div class="col-sm-4 form-group">
                                         <label for="disc_brand_type">Tipe Potongan</label>
@@ -193,31 +192,6 @@
                                 </div>
                             </div>
 
-                            <div class="price-rule-card price-rule-tax">
-                                <div class="row">
-                                    <div class="col-sm-4">
-                                        <h4 style="margin-top:0"><span class="label label-danger">5</span> Pajak</h4>
-                                        <p class="text-muted small">Ditambahkan ke HPP sebelum diskon dan margin dihitung.</p>
-                                    </div>
-                                    <div class="col-sm-4 form-group">
-                                        <label for="pajak_type">Tipe Pajak</label>
-                                        <select id="pajak_type" name="pajak_type" class="form-control select2 price-type" style="width:100%">
-                                            <option value="nominal" {{ $taxType === 'nominal' ? 'selected' : '' }}>Rp — Nominal</option>
-                                            <option value="percentage" {{ $taxType === 'percentage' ? 'selected' : '' }}>% — Persentase</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-sm-4 form-group">
-                                        <label for="pajak_value">Nilai Pajak</label>
-                                        <div class="input-group">
-                                            <span class="input-group-addon price-prefix" data-for="pajak_type">%</span>
-                                            <input id="pajak_value" name="pajak_value" type="text" inputmode="decimal" data-currency-input data-currency-toggle="pajak_type" data-currency-decimals="0" min="0" step="0.01" class="form-control price-value"
-                                                value="{{ old('pajak_value', $price->pajak_value ?? 0) }}" placeholder="0">
-                                        </div>
-                                        @error('pajak_value') <span class="help-block text-danger">{{ $message }}</span> @enderror
-                                    </div>
-                                </div>
-                            </div>
-
                             <div class="price-rule-card price-rule-adjustment">
                                 <div class="row">
                                     <div class="col-sm-4">
@@ -286,8 +260,6 @@
                             </div>
                             <div class="price-preview-list">
                                 <div><span>HPP</span><strong id="preview-hpp">Rp0</strong></div>
-                                <div><span>Pajak</span><strong id="preview-tax">Rp0</strong></div>
-                                <div><span>HPP Setelah Pajak</span><strong id="preview-after-tax">Rp0</strong></div>
                                 <div><span>Diskon Reguler</span><strong id="preview-brand">Rp0</strong></div>
                                 <div><span>Harga Akhir</span><strong id="preview-final">Rp0</strong></div>
                                 <div><span>Diskon Tambahan</span><strong id="preview-additional">Rp0</strong></div>
@@ -331,7 +303,6 @@
         .price-rule-additional { border-left-color: #605ca8; }
         .price-rule-margin { border-left-color: #00a65a; }
         .price-rule-store { border-left-color: #f39c12; }
-        .price-rule-tax { border-left-color: #dd4b39; }
         .price-rule-adjustment { border-left-color: #777; }
         .price-rule-card h4 { font-weight: 600; }
         .price-rule-card .small { line-height: 1.45; }
@@ -408,10 +379,8 @@
 
             function updatePreview() {
                 const hpp = round(number('#preview_hpp'));
-                const tax = round(addition(hpp, $('#pajak_type').val(), number('#pajak_value')));
-                const hppSetelahPajak = round(hpp + tax);
-                const brand = round(discount(hppSetelahPajak, $('#disc_brand_type').val(), number('#disc_brand_value')));
-                const hargaAkhir = Math.max(0, round(hppSetelahPajak - brand));
+                const brand = round(discount(hpp, $('#disc_brand_type').val(), number('#disc_brand_value')));
+                const hargaAkhir = Math.max(0, round(hpp - brand));
                 const additional = round(discount(hargaAkhir, $('#disc_tambahan_type').val(), number('#disc_tambahan_value')));
                 const hargaDasar = Math.max(0, round(hargaAkhir - additional));
                 const margin = $('#margin_type').val() === 'percentage'
@@ -424,8 +393,6 @@
                 const hargaNetto = round(hargaSebelumPenyesuaian + adjustment);
 
                 $('#preview-hpp').text(money(hpp));
-                $('#preview-tax').text(money(tax));
-                $('#preview-after-tax').text(money(hppSetelahPajak));
                 $('#preview-brand').text(money(brand));
                 $('#preview-final').text(money(hargaAkhir));
                 $('#preview-additional').text(money(additional));
