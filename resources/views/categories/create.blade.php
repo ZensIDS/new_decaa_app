@@ -44,6 +44,7 @@
                                     </div>
                                 @enderror
                             </div>
+                            @include('categories._pph-field', ['selected' => \App\Models\Category::PPH_NONE])
                             {{-- <div class="form-group"> --}}
                             {{-- <label>Tipe</label> --}}
                             {{-- <select class="form-control select2" name="type" data-placeholder="Pilih Tipe" --}}

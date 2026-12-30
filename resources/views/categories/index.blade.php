@@ -49,6 +49,8 @@
                                             <input type="file" name="file" accept=".xlsx,.xls,.csv" required>
                                             <p class="help-block">
                                                 Download <a href="{{ route('category.export.template') }}">template</a> terlebih dahulu.
+                                                Kolom <b>pph</b> diisi 22, 23, atau tidak ada. Bila dikosongkan,
+                                                jenis PPh yang sudah tersimpan tidak diubah.
                                             </p>
                                         </div>
                                     </div>
@@ -68,6 +70,7 @@
                                 <tr>
                                     <td>No</td>
                                     <td>Nama</td>
+                                    <td>Jenis PPh</td>
                                     {{-- <td>Tipe</td> --}}
                                     {{-- <td>Name Outlet</td> --}}
                                     <td>Aksi</td>
@@ -77,6 +80,7 @@
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
                                     <td>{{ $value->name }}</td>
+                                    <td>{{ $value->pph_label }}</td>
                                     {{-- <td>{{ $value->type }}</td> --}}
                                     {{-- <td>{{ $value->outlet?->name }}</td> --}}
                                     <td>

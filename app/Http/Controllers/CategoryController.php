@@ -8,6 +8,7 @@ use App\Imports\CategoriesImport;
 use App\Models\Category;
 use App\Models\Outlet;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class CategoryController extends Controller
@@ -125,7 +126,12 @@ class CategoryController extends Controller
     public function import(Request $request)
     {
         $request->validate(['file' => 'required|mimes:xlsx,xls,csv']);
-        Excel::import(new CategoriesImport(), $request->file('file'));
+
+        try {
+            Excel::import(new CategoriesImport(), $request->file('file'));
+        } catch (ValidationException $e) {
+            return redirect()->back()->with('toast_error', $e->validator->errors()->first());
+        }
 
         return redirect()->back()->with('toast_success', 'Berhasil Import Data!');
     }

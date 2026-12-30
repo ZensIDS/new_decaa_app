@@ -22,11 +22,13 @@ class CategoriesExport implements FromCollection, WithHeadings, WithMapping
 
     public function headings(): array
     {
-        return ['nama'];
+        return ['nama', 'pph'];
     }
 
     public function map($row): array
     {
-        return [$row->name];
+        $pph = [Category::PPH_22 => '22', Category::PPH_23 => '23'][$row->pph_type] ?? 'tidak ada';
+
+        return [$row->name, $pph];
     }
 }

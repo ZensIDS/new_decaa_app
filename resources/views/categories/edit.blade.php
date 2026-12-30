@@ -45,6 +45,7 @@
                                     </div>
                                 @enderror
                             </div>
+                            @include('categories._pph-field', ['selected' => $category->pph_type])
                             {{-- <div class="form-group"> --}}
                             {{-- <label>Tipe</label> --}}
                             {{-- <select class="form-control select2" name="type" data-placeholder="Pilih Tipe" --}}

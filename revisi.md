@@ -1,6 +1,6 @@
 # Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
 
-Status: **Tahap A dan B sudah dikirim, menunggu uji.**
+Status: **Tahap C sudah dikirim, menunggu uji.**
 
 ## Aturan kerja
 - Todolist sudah di-OK.
@@ -67,8 +67,9 @@ Status: **Tahap A dan B sudah dikirim, menunggu uji.**
 - [x] Status Lunas / Belum Lunas (pelunasan bertahap dikerjakan di E2)
 
 ## Tahap C: Kategori PPh
-- [ ] `categories.pph_type`: tidak ada / PPh 22 (1,5%) / PPh 23 (2%)
-- [ ] Form dan daftar kategori
+- [x] `categories.pph_type`: tidak ada / PPh 22 (1,5%) / PPh 23 (2%)
+- [x] Form dan daftar kategori
+- [x] Kolom `pph` di export, template, dan import kategori
 
 ## Tahap D: Pajak keluar dari Master Harga Jual
 - [ ] Hapus field pajak di form, tabel, dan hitungan (`PriceCalculator`)
