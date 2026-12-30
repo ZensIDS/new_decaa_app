@@ -15,11 +15,19 @@ class RefundPenjualanItem extends Model
         'qty',
         'unit_price',
         'subtotal',
+        'discount',
+        'dpp',
+        'ppn_amount',
+        'pph_amount',
     ];
 
     protected $casts = [
         'unit_price' => 'float',
         'subtotal' => 'float',
+        'discount' => 'float',
+        'dpp' => 'float',
+        'ppn_amount' => 'float',
+        'pph_amount' => 'float',
     ];
 
     public function refundPenjualan()

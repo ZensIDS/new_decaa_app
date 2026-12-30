@@ -1,6 +1,6 @@
 # Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
 
-Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota sudah OK. Berikutnya Tahap H.** (per 30/12/2026)
+Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota sudah OK. Tahap H dikirim, menunggu uji.** (per 30/12/2026)
 
 ## Ringkasan progres
 | Bagian | Status |
@@ -10,8 +10,8 @@ Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota s
 | Tahap F–G: Nomor nota dan template | Sudah dikirim, menunggu konfirmasi uji |
 | Revisi diskon di baris barang + Nota Fiktif disamakan | Sudah dikirim, menunggu konfirmasi uji |
 | Revisi urutan barang di nota | Selesai, sudah OK |
-| Tahap H: Retur & hapus penjualan | **Berikutnya** |
-| Tahap I: Laporan | Belum |
+| Tahap H: Retur & hapus penjualan | Sudah dikirim, menunggu uji |
+| Tahap I: Laporan | **Berikutnya** |
 | Tahap J: Uji akhir | Belum |
 
 **Masih terbuka:** isi P.O. Number di INV Arjuna (menunggu keputusan), dan DPP di ringkasan layar kasir (belum dihilangkan).
@@ -148,8 +148,9 @@ Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota s
 - [x] Urutan barang di nota sama dengan urutan di form (saat simpan dan saat ditampilkan)
 
 ## Tahap H: Retur & Hapus Penjualan
-- [ ] Retur menghitung diskon, PPN, PPh secara proporsional
-- [ ] Hapus penjualan menandai nomor nota DIBATALKAN
+- [x] Retur menghitung diskon, PPN, PPh secara proporsional (dikirim, menunggu uji)
+- [x] Hapus penjualan menandai nomor nota DIBATALKAN (dikirim, menunggu uji)
+- [x] Barang pengganti: barang yang sama tanpa selisih; barang lain kena PPN bila nota asal kena PPN (dikirim, menunggu uji)
 
 ## Tahap I: Laporan
 - [ ] Filter outlet dan divisi di /penjualan, ringkasan, rekap, dashboard

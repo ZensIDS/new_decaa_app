@@ -14,6 +14,7 @@ use App\Models\RefundPenjualanItem;
 use App\Services\OutletStockService;
 use App\Services\PriceCalculator;
 use App\Support\OutletAccess;
+use App\Support\ReturnValue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -81,6 +82,7 @@ class RefundPenjualanController extends Controller
                 'code' => $sale->code,
                 'date' => optional($sale->created_at)->format('d/m/Y H:i'),
                 'total' => (float) ($sale->grand_total ?? $sale->total ?? 0),
+                'ppn_rate' => $sale->use_tax ? (float) $sale->ppn_rate : 0,
                 'items' => $sale->items->map(function (PenjualanItem $item) use ($returned) {
                     return [
                         'id' => $item->id,
@@ -92,6 +94,8 @@ class RefundPenjualanController extends Controller
                         'available_qty' => max(0, (int) $item->qty - (int) ($returned[$item->id] ?? 0)),
                         'price' => (float) $item->price,
                         'subtotal' => (float) ($item->subtotal ?? ((int) $item->qty * (float) $item->price)),
+                        'returned_qty' => (int) ($returned[$item->id] ?? 0),
+                        'value' => ReturnValue::line($sale, $item),
                     ];
                 })->values(),
             ];
@@ -308,6 +312,7 @@ class RefundPenjualanController extends Controller
 
                 $returnItems = [];
                 $returnedTotal = 0;
+                $returnedQty = $alreadyReturned->map(fn ($qty) => (int) $qty)->all();
                 foreach ($returnRows as $row) {
                     $saleItem = ! empty($row['item_id']) ? $saleItems->get((int) $row['item_id']) : null;
                     if (! $saleItem && empty($row['product_id'])) {
@@ -337,7 +342,20 @@ class RefundPenjualanController extends Controller
                             app(\App\Services\LatestHpp::class)->forProduct((int) $outletId, (int) $product->id),
                             $rules->get($product->id), $product
                         )['price'];
+                    // Barang dari nota: nilai sesuai diskon dan pajak baris itu. Tanpa nota: harga jual.
+                    $part = ['discount' => 0, 'dpp' => 0, 'ppn' => 0, 'pph' => 0];
+                    if ($saleItem) {
+                        $before = $returnedQty[$saleItem->id] ?? 0;
+                        $part = ReturnValue::part(ReturnValue::line($sale, $saleItem), (int) $saleItem->qty, $before, (int) $row['qty']);
+                        $returnedQty[$saleItem->id] = $before + (int) $row['qty'];
+                        $subtotal = $part['total'];
+                    } else {
+                        $subtotal = $unitPrice * (int) $row['qty'];
+                        $part['dpp'] = $calculator->money($subtotal);
+                    }
                     $returnItems[] = [
+                        'part' => $part,
+                        'subtotal' => $subtotal,
                         'saleItem' => $saleItem,
                         'product' => $product,
                         'stock' => $stock,
@@ -345,7 +363,7 @@ class RefundPenjualanController extends Controller
                         'qty' => (int) $row['qty'],
                         'unit_price' => $unitPrice,
                     ];
-                    $returnedTotal += $unitPrice * (int) $row['qty'];
+                    $returnedTotal += $subtotal;
                 }
 
                 $replacementRows = collect($data['replacements'])->values();
@@ -397,6 +415,17 @@ class RefundPenjualanController extends Controller
                     })->orderBy('created_at')->orderBy('id')->lockForUpdate()->get()->groupBy('product_id');
                 $replacementItems = [];
                 $replacementTotal = 0;
+                // Rincian barang retur dari nota, per produk, untuk tukar barang yang sama.
+                $returnedByProduct = collect($returnItems)->filter(fn ($item) => $item['saleItem'])
+                    ->groupBy(fn ($item) => $item['product']->id)
+                    ->map(fn ($rows) => [
+                        'qty' => $rows->sum('qty'),
+                        'discount' => $rows->sum('part.discount'),
+                        'dpp' => $rows->sum('part.dpp'),
+                        'ppn' => $rows->sum('part.ppn'),
+                        'pph' => $rows->sum('part.pph'),
+                    ]);
+                $ppnRate = $sale && $sale->use_tax ? (float) $sale->ppn_rate : 0.0;
                 foreach ($replacementQuantities as $productId => $requestedQty) {
                     $product = $replacementProducts->get($productId);
                     $remainingQty = (int) $requestedQty;
@@ -412,9 +441,19 @@ class RefundPenjualanController extends Controller
                             app(\App\Services\LatestHpp::class)->forProduct((int) $outletId, (int) $productId),
                             $rules->get($productId), $product
                         )['price'];
-                        $subtotal = (float) $price * $qty;
+                        // Selisih kumulatif antar batch supaya totalnya sama persis dengan hitungan di layar.
+                        $done = (int) $requestedQty - $remainingQty;
+                        $returned = $returnedByProduct->get($productId, []);
+                        $before = ReturnValue::replacement($returned, $done, (float) $price, $ppnRate);
+                        $after = ReturnValue::replacement($returned, $done + $qty, (float) $price, $ppnRate);
+                        $part = [];
+                        foreach ($after as $key => $value) {
+                            $part[$key] = $value - $before[$key];
+                        }
+                        $subtotal = $part['total'];
                         $replacementItems[] = [
                             'stock' => $stock, 'qty' => $qty, 'unit_price' => (float) $price, 'subtotal' => $subtotal,
+                            'part' => $part,
                         ];
                         $replacementTotal += $subtotal;
                         $remainingQty -= $qty;
@@ -452,7 +491,11 @@ class RefundPenjualanController extends Controller
                         'type' => 'return', 'product_id' => $returnItem['product']->id,
                         'penjualan_item_id' => $returnItem['saleItem']?->id, 'owner_stock_id' => $returnItem['ownerStockId'],
                         'qty' => $returnItem['qty'], 'unit_price' => $returnItem['unit_price'],
-                        'subtotal' => $calculator->money($returnItem['unit_price'] * $returnItem['qty']),
+                        'subtotal' => $calculator->money($returnItem['subtotal']),
+                        'discount' => $returnItem['part']['discount'],
+                        'dpp' => $returnItem['part']['dpp'],
+                        'ppn_amount' => $returnItem['part']['ppn'],
+                        'pph_amount' => $returnItem['part']['pph'],
                     ]);
                 }
                 foreach ($replacementItems as $replacement) {
@@ -460,6 +503,8 @@ class RefundPenjualanController extends Controller
                         'type' => 'replacement', 'product_id' => $replacement['stock']->product_id,
                         'owner_stock_id' => $replacement['stock']->id, 'qty' => $replacement['qty'],
                         'unit_price' => $replacement['unit_price'], 'subtotal' => $calculator->money($replacement['subtotal']),
+                        'discount' => $replacement['part']['discount'], 'dpp' => $replacement['part']['dpp'],
+                        'ppn_amount' => $replacement['part']['ppn'], 'pph_amount' => $replacement['part']['pph'],
                     ]);
                 }
 

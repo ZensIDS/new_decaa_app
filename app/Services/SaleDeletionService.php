@@ -21,7 +21,7 @@ use Throwable;
  */
 class SaleDeletionService
 {
-    public function __construct(private OutletStockService $stock)
+    public function __construct(private OutletStockService $stock, private NotaNumberService $notaNumbers)
     {
     }
 
@@ -46,6 +46,7 @@ class SaleDeletionService
             $restored = $this->restoreStock($sale, $by);
             $sessionChange = $this->recalculateClosedSession($sale);
 
+            $this->notaNumbers->cancel($sale, $by?->id, 'Penjualan dihapus');
             $sale->delete();
 
             $this->log($sale, $by, $restored, $sessionChange);

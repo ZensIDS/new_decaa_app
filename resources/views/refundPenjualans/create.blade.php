@@ -34,7 +34,7 @@
                     <div class="return-pos-box">
                         <div class="return-pos-box-header">
                             <span class="step-number">1</span>
-                            <div><strong>Barang yang dikembalikan</strong><small>Scan satu per satu. Scan ulang untuk menambah qty.</small></div>
+                            <div><strong>Barang yang dikembalikan</strong><small>Scan satu per satu. Scan ulang untuk menambah qty. Nilai retur dari nota sudah dihitung dengan diskon dan pajaknya.</small></div>
                         </div>
                         <div class="return-pos-box-body">
                             <div class="row">
@@ -69,7 +69,7 @@
                             </div>
                             <div class="table-responsive return-table-wrap">
                                 <table class="table table-bordered table-striped table-condensed">
-                                    <thead><tr><th>Produk</th><th class="text-center">Qty</th><th class="text-right">Harga retur</th><th class="text-right">Subtotal</th><th></th></tr></thead>
+                                    <thead><tr><th>Produk</th><th class="text-center">Qty</th><th class="text-right">Harga</th><th class="text-right">Nilai retur</th><th></th></tr></thead>
                                     <tbody id="returnRows"><tr><td colspan="5" class="text-center text-muted empty-row">Belum ada barang retur. Scan barcode untuk mulai.</td></tr></tbody>
                                 </table>
                             </div>
@@ -79,7 +79,7 @@
                     <div class="return-pos-box replacement-step">
                         <div class="return-pos-box-header">
                             <span class="step-number">2</span>
-                            <div><strong>Barang pengganti</strong><small>Nilai total harus sama atau lebih besar dari barang yang dikembalikan.</small></div>
+                            <div><strong>Barang pengganti</strong><small>Nilai total harus sama atau lebih besar dari barang yang dikembalikan. Barang yang sama tanpa selisih; barang lain kena PPN bila nota asal kena PPN.</small></div>
                         </div>
                         <div class="return-pos-box-body">
                             <div class="scan-line">
@@ -88,7 +88,7 @@
                             </div>
                             <div class="table-responsive return-table-wrap">
                                 <table class="table table-bordered table-striped table-condensed">
-                                    <thead><tr><th>Produk</th><th class="text-center">Qty</th><th class="text-right">Harga jual</th><th class="text-right">Subtotal</th><th></th></tr></thead>
+                                    <thead><tr><th>Produk</th><th class="text-center">Qty</th><th class="text-right">Harga jual</th><th class="text-right">Nilai pengganti</th><th></th></tr></thead>
                                     <tbody id="replacementRows"><tr><td colspan="5" class="text-center text-muted empty-row">Scan barang retur terlebih dahulu.</td></tr></tbody>
                                 </table>
                             </div>
@@ -220,9 +220,32 @@
                 if (!ready) { returnInput.value = ''; replacementInput.value = ''; }
             };
 
+            // Sama dengan App\Support\ReturnValue: nilai setelah diskon, plus PPN, minus PPh.
+            const returnValue = (item) => {
+                if (!item.value) return Number(item.price) * Number(item.qty);
+                const share = (total, units) => item.sold_qty > 0 ? Math.round(total * units / item.sold_qty) : 0;
+                const part = (total) => share(total, item.returned_qty + Number(item.qty)) - share(total, item.returned_qty);
+                return part(item.value.dpp) + part(item.value.ppn) - part(item.value.pph);
+            };
+
+            // Sama dengan App\Support\ReturnValue::replacement.
+            const replacementValue = (item) => {
+                const returned = { qty: 0, dpp: 0, ppn: 0, pph: 0 };
+                state.returns.filter((row) => row.value && Number(row.product_id) === Number(item.product_id)).forEach((row) => {
+                    const share = (total, units) => row.sold_qty > 0 ? Math.round(total * units / row.sold_qty) : 0;
+                    ['dpp', 'ppn', 'pph'].forEach((key) => { returned[key] += share(row.value[key], row.returned_qty + Number(row.qty)) - share(row.value[key], row.returned_qty); });
+                    returned.qty += Number(row.qty);
+                });
+                const same = Math.min(Number(item.qty), returned.qty);
+                const share = (total) => returned.qty > 0 ? Math.round(total * same / returned.qty) : 0;
+                const base = Math.round((Number(item.qty) - same) * Number(item.price));
+                const ppn = Math.round(base * Number(state.sale?.ppn_rate || 0) / 100);
+                return share(returned.dpp) + share(returned.ppn) - share(returned.pph) + base + ppn;
+            };
+
             const totals = () => ({
-                returned: state.returns.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0),
-                replacement: state.replacements.reduce((sum, item) => sum + Number(item.price) * Number(item.qty), 0),
+                returned: state.returns.reduce((sum, item) => sum + returnValue(item), 0),
+                replacement: state.replacements.reduce((sum, item) => sum + replacementValue(item), 0),
             });
 
             const render = () => {
@@ -232,12 +255,12 @@
                         <input type="number" class="form-control input-sm return-qty" data-index="${index}" min="1"${item.available_qty ? ` max="${item.available_qty}"` : ''} value="${item.qty}" style="width:80px; margin:auto;">
                         ${item.available_qty ? `<small class="text-muted">maks ${item.available_qty}</small>` : ''}
                     </td>
-                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(item.price * item.qty)}</td>
+                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(returnValue(item))}</td>
                     <td class="text-center"><button type="button" class="btn btn-xs btn-danger remove-return" data-index="${index}"><i class="fa fa-trash"></i></button></td></tr>`).join('')
                     : '<tr><td colspan="5" class="text-center text-muted empty-row">Belum ada barang retur. Scan barcode untuk mulai.</td></tr>';
                 replacementRows.innerHTML = state.replacements.length ? state.replacements.map((item, index) => `
                     <tr><td><strong>${esc(item.code)}</strong> — ${esc(item.name)}</td><td class="text-center"><input type="number" class="form-control input-sm replacement-qty" data-index="${index}" min="1" value="${item.qty}" style="width:80px; margin:auto;"></td>
-                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(item.price * item.qty)}</td>
+                    <td class="text-right">${money(item.price)}</td><td class="text-right">${money(replacementValue(item))}</td>
                     <td class="text-center"><button type="button" class="btn btn-xs btn-danger remove-replacement" data-index="${index}"><i class="fa fa-trash"></i></button></td></tr>`).join('')
                     : '<tr><td colspan="5" class="text-center text-muted empty-row">Scan barang retur terlebih dahulu.</td></tr>';
 
@@ -268,14 +291,16 @@
             const scanReturn = (barcode) => {
                 if (!outletId()) return showError('Pilih outlet terlebih dahulu.');
                 fetchProduct(barcode, 'return').then((product) => {
-                    const invoiceItem = state.sale?.items.find((item) => Number(item.product_id) === Number(product.product_id));
+                    // Barang yang sama bisa punya beberapa baris (beda batch): pakai yang masih bersisa.
+                    const matches = state.sale?.items.filter((item) => Number(item.product_id) === Number(product.product_id)) || [];
+                    const invoiceItem = matches.find((item) => Number(state.returns.find((row) => Number(row.item_id) === Number(item.id))?.qty || 0) < Number(item.available_qty)) || matches[0];
                     if (state.sale && !invoiceItem) throw new Error('Produk ini tidak ada pada nota yang dipilih.');
                     if (invoiceItem) {
                         const current = state.returns.find((item) => Number(item.item_id) === Number(invoiceItem.id));
                         const nextQty = Number(current?.qty || 0) + 1;
                         if (nextQty > Number(invoiceItem.available_qty)) throw new Error(`Sisa retur ${invoiceItem.name} hanya ${invoiceItem.available_qty}.`);
                         if (current) current.qty = nextQty;
-                        else state.returns.push({ product_id: invoiceItem.product_id, item_id: invoiceItem.id, owner_stock_id: invoiceItem.owner_stock_id, name: invoiceItem.name, code: invoiceItem.code || product.code, price: invoiceItem.price, qty: 1, available_qty: invoiceItem.available_qty });
+                        else state.returns.push({ product_id: invoiceItem.product_id, item_id: invoiceItem.id, owner_stock_id: invoiceItem.owner_stock_id, name: invoiceItem.name, code: invoiceItem.code || product.code, price: invoiceItem.price, qty: 1, available_qty: invoiceItem.available_qty, sold_qty: invoiceItem.qty, returned_qty: invoiceItem.returned_qty, value: invoiceItem.value });
                     } else {
                         const current = state.returns.find((item) => Number(item.product_id) === Number(product.product_id));
                         if (current) current.qty += 1;

@@ -59,6 +59,21 @@ class NotaNumberService
         ]);
     }
 
+    /** Nomor nota yang dihapus ditandai DIBATALKAN; counter tidak mundur, jadi tidak dipakai lagi. */
+    public function cancel(Penjualan $sale, ?int $userId, string $reason): void
+    {
+        $number = NotaNumber::where('penjualan_id', $sale->id)->where('status', NotaNumber::ACTIVE)->first()
+            // Nota lama yang belum punya riwayat nomor.
+            ?? new NotaNumber(['penjualan_id' => $sale->id, 'nota_type' => $sale->nota_type, 'code' => $sale->code]);
+
+        $number->fill([
+            'status' => NotaNumber::CANCELLED,
+            'cancelled_by' => $userId,
+            'cancelled_at' => now(),
+            'cancel_reason' => $reason,
+        ])->save();
+    }
+
     /** Ganti jenis nota. Antar struk (58/80) nomor tetap; selain itu nomor lama dibatalkan. */
     public function changeType(Penjualan $penjualan, string $type, string $reason, int $userId): Penjualan
     {

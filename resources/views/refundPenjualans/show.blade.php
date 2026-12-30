@@ -31,7 +31,17 @@
                         @endforeach
                     </tbody>
                     <tfoot>
+                        @php $returnedItems = $refundPenjualan->items->where('type', 'return'); @endphp
+                        @foreach (['Diskon nota asal (sudah dipotong)' => 'discount', 'PPN dikembalikan' => 'ppn_amount', 'PPh diperhitungkan' => 'pph_amount'] as $label => $column)
+                            @if ($returnedItems->sum($column) > 0)
+                                <tr><th colspan="4" class="text-right">{{ $label }}</th><th>@currency($returnedItems->sum($column))</th></tr>
+                            @endif
+                        @endforeach
                         <tr><th colspan="4" class="text-right">Nilai barang diretur</th><th>@currency($refundPenjualan->returned_total)</th></tr>
+                        @php $replacementPpn = $refundPenjualan->items->where('type', 'replacement')->sum('ppn_amount'); @endphp
+                        @if ($replacementPpn > 0)
+                            <tr><th colspan="4" class="text-right">PPN barang pengganti (sudah termasuk)</th><th>@currency($replacementPpn)</th></tr>
+                        @endif
                         <tr><th colspan="4" class="text-right">Nilai barang pengganti</th><th>@currency($refundPenjualan->replacement_total)</th></tr>
                         <tr><th colspan="4" class="text-right">Selisih dibayar</th><th>@currency($refundPenjualan->difference)</th></tr>
                     </tfoot>
