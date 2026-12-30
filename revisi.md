@@ -1,6 +1,20 @@
 # Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
 
-Status: **Tahap F sudah dikirim, menunggu uji. Sebelum Tahap G: kirim template Word INV A4 Arjuna dan Decaa.**
+Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota sudah OK. Berikutnya Tahap H.** (per 30/12/2026)
+
+## Ringkasan progres
+| Bagian | Status |
+|---|---|
+| Tahap 0: Persiapan | Selesai, kecuali centang "database uji" |
+| Tahap A–E2: Divisi, penjualan per role, PPh, diskon & pajak, piutang | Sudah dikirim |
+| Tahap F–G: Nomor nota dan template | Sudah dikirim, menunggu konfirmasi uji |
+| Revisi diskon di baris barang + Nota Fiktif disamakan | Sudah dikirim, menunggu konfirmasi uji |
+| Revisi urutan barang di nota | Selesai, sudah OK |
+| Tahap H: Retur & hapus penjualan | **Berikutnya** |
+| Tahap I: Laporan | Belum |
+| Tahap J: Uji akhir | Belum |
+
+**Masih terbuka:** isi P.O. Number di INV Arjuna (menunggu keputusan), dan DPP di ringkasan layar kasir (belum dihilangkan).
 
 ## Aturan kerja
 - Todolist sudah di-OK.
@@ -81,7 +95,7 @@ Status: **Tahap F sudah dikirim, menunggu uji. Sebelum Tahap G: kirim template W
 - [x] Hitung di server: subtotal → rafaksi → voucher → diskon barang → diskon nota → DPP → PPN → PPh
 - [x] Opsi "tetap hitung PPh 22" bila di bawah Rp2 juta
 - [x] Simpan snapshot: diskon, DPP, tarif dan nilai PPN, PPh per barang
-- [ ] Yang tidak dicentang tidak muncul sama sekali di nota
+- [x] Yang tidak dicentang tidak muncul sama sekali di nota
 - [x] Sesuaikan BON/hold, kembalian, closing kasir
 
 ## Tahap E2: Piutang
@@ -105,11 +119,33 @@ Status: **Tahap F sudah dikirim, menunggu uji. Sebelum Tahap G: kirim template W
 - [x] Ganti jenis nota (selain kasir, wajib alasan): batalkan nomor lama, ambil nomor baru
 - [x] Pindah 58 ↔ 80 tidak mengganti nomor
 
-## Tahap G: Template Nota (minta template Word dulu)
-- [ ] INV A4 saat ini masih memakai layout faktur lama (sementara)
-- [ ] Struk 58/80 dengan blok diskon, PPN, PPh; sesuaikan footer "sudah termasuk PPN"
-- [ ] Template INV A4 Arjuna dan INV A4 Decaa
-- [ ] Nota Fiktif memakai model baru dengan nomor manual
+## Tahap G: Template Nota (dikirim, menunggu uji)
+- [x] Struk 58/80 dengan blok diskon, PPN, PPh; hapus footer "sudah termasuk PPN"
+- [x] Template INV A4 Arjuna dan INV A4 Decaa
+- [x] Nota Fiktif memakai model baru dengan nomor manual
+- [x] Isian manual Sales Person dan Shipped Via (penjualan, kasir, Nota Fiktif), menunggu uji
+- [ ] Isi P.O. Number di INV Arjuna (masih "-", menunggu keputusan)
+
+## Revisi tambahan: preview nota sebelum simpan (menunggu uji)
+- [x] Tombol Preview Nota di form penjualan biasa dan kasir
+- [x] Hitungan dan template sama dengan hasil cetak, tanpa menyimpan data atau memakai nomor
+- [x] Perbaikan: error `Undefined variable $date` di INV A4
+
+## Revisi tambahan: tampilan diskon (sebelum Tahap H, menunggu uji)
+- [x] Diskon barang tampil di baris barangnya (form, detail, INV Arjuna, INV Decaa, struk 58/80)
+- [x] Di bagian bawah hanya diskon nota, berlabel "Diskon"
+- [x] Baris DPP dihilangkan dari form, detail, dan nota
+- [x] Input "Dibayar" berformat rupiah
+- [x] Perbaikan: diskon barang ikut dijumlahkan saat baris barang sama digabung
+
+## Revisi tambahan: Nota Fiktif disamakan dengan penjualan (menunggu uji)
+- [x] Diskon per barang dan per nota (Rp / %), Pajak (PPN dan PPh), opsi tetap hitung PPh 22
+- [x] Harga, diskon, dan Dibayar berformat rupiah; tombol Lunas; jatuh tempo (kosong = tempo)
+- [x] Preview Nota
+- [x] INV Arjuna, INV Decaa, struk 58/80 Nota Fiktif mengikuti tampilan baru
+
+## Revisi tambahan: urutan barang di nota (selesai)
+- [x] Urutan barang di nota sama dengan urutan di form (saat simpan dan saat ditampilkan)
 
 ## Tahap H: Retur & Hapus Penjualan
 - [ ] Retur menghitung diskon, PPN, PPh secara proporsional

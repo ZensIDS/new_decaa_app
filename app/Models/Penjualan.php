@@ -12,6 +12,8 @@ class Penjualan extends Model
     protected $fillable = [
         'code',
         'nota_type',
+        'sales_person',
+        'shipped_via',
         'customer_id',
         'outlet_id',
         'division_id',
@@ -133,7 +135,9 @@ class Penjualan extends Model
      */
     public function displayItems()
     {
+        // Urut id = urutan input. Tanpa ini database bisa mengembalikan urutan indeks (owner_stock_id).
         return $this->items
+            ->sortBy('id')
             ->groupBy(fn ($item) => implode('|', [
                 $item->product_id,
                 number_format((float) $item->price, 4, '.', ''),
@@ -152,6 +156,7 @@ class Penjualan extends Model
                     ? null
                     : $group->sum(fn ($item) => (float) $item->base_subtotal);
                 $merged->promotion_discount = $group->sum(fn ($item) => (float) ($item->promotion_discount ?? 0));
+                $merged->item_discount = $group->sum(fn ($item) => (float) ($item->item_discount ?? 0));
 
                 return $merged;
             })

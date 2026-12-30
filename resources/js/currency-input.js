@@ -99,5 +99,9 @@ document.addEventListener("submit", (event) => {
 document.addEventListener("DOMContentLoaded", () => initializeCurrencyInputs());
 
 window.initCurrencyInputs = initializeCurrencyInputs;
+// Angka polos sebelum form dibaca lewat AJAX (tanpa event submit).
+window.rawCurrencyInputs = (root) => {
+    root.querySelectorAll("[data-currency-input]").forEach((input) => normalizeCurrencyInput(input, false));
+};
 window.parseIdNumber = parseIdNumber;
 window.formatIdNumber = formatIdNumber;

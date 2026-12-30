@@ -50,6 +50,14 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="col-md-4 form-group">
+                        <label>Sales Person <small class="text-muted">(INV Arjuna)</small></label>
+                        <input type="text" name="sales_person" class="form-control" maxlength="100" value="{{ old('sales_person') }}">
+                    </div>
+                    <div class="col-md-4 form-group">
+                        <label>Shipped Via <small class="text-muted">(INV Arjuna)</small></label>
+                        <input type="text" name="shipped_via" class="form-control" maxlength="100" value="{{ old('shipped_via') }}">
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -81,7 +89,6 @@
                         <table class="table table-condensed text-right">
                             <tr><th>Subtotal</th><td id="sum-subtotal">0</td></tr>
                             <tr class="discount-only"><th>Diskon</th><td id="sum-discount">0</td></tr>
-                            <tr class="tax-only"><th>DPP</th><td id="sum-dpp">0</td></tr>
                             <tr class="tax-only"><th>PPN {{ $ppnRate }}%</th><td id="sum-ppn">0</td></tr>
                             <tr class="tax-only"><th>PPh 22</th><td id="sum-pph22">0</td></tr>
                             <tr class="tax-only"><th>PPh 23</th><td id="sum-pph23">0</td></tr>
@@ -95,7 +102,7 @@
                     <div class="col-md-3 form-group">
                         <label>Dibayar (kosong = tempo)</label>
                         <div class="input-group">
-                            <input type="number" name="paid_amount" id="paid" class="form-control" min="0" value="{{ old('paid_amount') }}">
+                            <input type="text" inputmode="numeric" data-currency-input name="paid_amount" id="paid" class="form-control" value="{{ old('paid_amount') }}" autocomplete="off">
                             <span class="input-group-btn"><button type="button" id="pay-full" class="btn btn-default">Lunas</button></span>
                         </div>
                     </div>
@@ -118,7 +125,10 @@
                     </div>
                 </div>
             </div>
-            <div class="box-footer"><button type="submit" class="btn btn-primary">Simpan Penjualan</button></div>
+            <div class="box-footer">
+                <button type="button" id="preview" class="btn btn-default"><i class="fa fa-eye"></i> Preview Nota</button>
+                <button type="submit" class="btn btn-primary">Simpan Penjualan</button>
+            </div>
         </div>
     </form>
 </section>
@@ -195,9 +205,9 @@ $(function () {
         $('#force-wrap').toggle(useTax && pph22Dpp > 0 && pph22Dpp <= pph22Min);
         total = dpp + ppn - pph22 - pph23;
 
-        $('#sum-subtotal').text(fmt(subtotal));
-        $('#sum-discount').text('-' + fmt(subtotal - dpp));
-        $('#sum-dpp').text(fmt(dpp));
+        // Diskon barang sudah masuk di jumlah tiap baris.
+        $('#sum-subtotal').text(fmt(afterSum));
+        $('#sum-discount').text('-' + fmt(nota));
         $('#sum-ppn').text(fmt(ppn));
         $('#sum-pph22').text('-' + fmt(pph22));
         $('#sum-pph23').text('-' + fmt(pph23));
@@ -260,11 +270,28 @@ $(function () {
     $('#nota-value').on('input', recalc);
     $('#items').on('change', '.disc-type', function () { $(this).closest('tr').find('.disc-value').val(''); recalc(); }).on('input', '.qty, .disc-value', recalc).on('click', '.remove', function () { $(this).closest('tr').remove(); recalc(); });
     $('#outlet').on('change', function () { $('#items, #results').empty(); recalc(); loadDivisions(); });
-    $('#pay-full').on('click', function () { $('#paid').val(total); });
+    $('#pay-full').on('click', function () { $('#paid').val(fmt(total)); });
+
+    $('#preview').on('click', function () {
+        var form = document.getElementById('sale-form'), $button = $(this);
+        if (!$('#items tr').length) return alert('Tambahkan minimal satu barang.');
+        if (!form.reportValidity()) return;
+        window.rawCurrencyInputs(form);
+        var payload = $(form).serialize();
+        window.initCurrencyInputs(form);
+        $button.prop('disabled', true);
+        $.ajax({ url: @json(route('penjualan.preview')), method: 'POST', data: payload, dataType: 'json' })
+            .done(function (res) { window.showNotaPreview(res.html); })
+            .fail(function (xhr) {
+                var res = xhr.responseJSON || {};
+                alert(res.errors ? Object.values(res.errors).join('\n') : res.message || 'Preview gagal.');
+            })
+            .always(function () { $button.prop('disabled', false); });
+    });
 
     $('#sale-form').on('submit', function (e) {
         var paid = Number($('#paid').val() || 0);
-        if (!$('#items tr').length) { alert('Tambahkan minimal satu barang.'); return e.preventDefault(); }
+        if (!$('#items tr').length) { alert('Tambahkan minimal satu barang.'); window.initCurrencyInputs?.(this); return e.preventDefault(); }
         if (!confirm(paid >= total ? 'Simpan penjualan LUNAS?' : 'Simpan sebagai TEMPO, sisa Rp ' + fmt(total - paid) + '?')) {
             e.preventDefault();
             window.initCurrencyInputs?.(this);

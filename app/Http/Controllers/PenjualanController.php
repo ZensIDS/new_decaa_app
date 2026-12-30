@@ -319,6 +319,8 @@ class PenjualanController extends Controller
             'customer_id' => 'nullable|exists:users,id',
             'paid_amount' => 'nullable|numeric|min:0',
             'nota_type' => 'nullable|in:'.implode(',', array_keys(\App\Services\NotaNumberService::TYPES)),
+            'sales_person' => 'nullable|string|max:100',
+            'shipped_via' => 'nullable|string|max:100',
             'due_date' => 'nullable|date',
             'payment_method_id' => 'nullable|integer|exists:payment_methods,id',
             'payment_reference' => 'nullable|string|max:255',
@@ -341,17 +343,53 @@ class PenjualanController extends Controller
         $allowed = $user->allowedDivisions($data['outlet_id']);
         $division = $allowed->firstWhere('id', (int) ($data['division_id'] ?? 0));
         if (! $division && SaleDivision::isRequired($user, $data['outlet_id'])) {
-            return back()->withInput()->with('toast_error', 'Pilih divisi penjualan terlebih dahulu.');
+            return $this->saleError($request, 'Pilih divisi penjualan terlebih dahulu.');
         }
         $data['division_id'] = $division?->id;
+
+        if ($request->attributes->get('preview')) {
+            return $this->renderPreview($user, $data, $sales);
+        }
 
         try {
             $order = $sales->checkout($user, $data);
         } catch (RuntimeException $e) {
-            return back()->withInput()->with('toast_error', $e->getMessage());
+            return $this->saleError($request, $e->getMessage());
         }
 
         return redirect()->route('penjualan.show', $order->id)->with('toast_success', 'Penjualan tersimpan.');
+    }
+
+    /** Validasi dan hitungan sama persis dengan simpan, tetapi tidak ada yang disimpan. */
+    public function preview(Request $request, CashierSaleService $sales)
+    {
+        $request->attributes->set('preview', true);
+
+        return $this->store($request, $sales);
+    }
+
+    /** Jalankan checkout di dalam transaksi, render notanya, lalu rollback. */
+    private function renderPreview($user, array $data, CashierSaleService $sales)
+    {
+        DB::beginTransaction();
+        try {
+            $order = $sales->checkout($user, $data);
+            // Harus dirender sebelum rollback, selagi datanya masih ada.
+            $html = $this->notaView($order)->render();
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } finally {
+            DB::rollBack();
+        }
+
+        return \App\Support\NotaPreview::response($html);
+    }
+
+    private function saleError(Request $request, string $message)
+    {
+        return $request->expectsJson()
+            ? response()->json(['message' => $message], 422)
+            : back()->withInput()->with('toast_error', $message);
     }
 
     public function store(Request $request, CashierSaleService $sales)
@@ -367,6 +405,8 @@ class PenjualanController extends Controller
             'outlet_id' => 'nullable|integer|exists:outlets,id',
             'customer_id' => 'nullable|exists:users,id',
             'salesman_id' => 'nullable',
+            'sales_person' => 'nullable|string|max:100',
+            'shipped_via' => 'nullable|string|max:100',
             'nota_type' => 'nullable|in:'.implode(',', array_keys(\App\Services\NotaNumberService::TYPES)),
             'paid_amount' => 'required|numeric|min:0',
             'payment_method_id' => 'nullable|integer|exists:payment_methods,id',
@@ -396,6 +436,10 @@ class PenjualanController extends Controller
             return response()->json(['message' => 'Pilih divisi penjualan terlebih dahulu.'], 422);
         }
         $data['division_id'] = $division?->id;
+
+        if ($request->attributes->get('preview')) {
+            return $this->renderPreview($request->user(), $data, $sales);
+        }
 
         try {
             $order = $sales->checkout($request->user(), $data);
@@ -429,10 +473,21 @@ class PenjualanController extends Controller
     {
         $this->authorizeSale($penjualan);
 
-        // INV A4 sementara memakai layout faktur sampai template Arjuna/Decaa dipasang (Tahap G).
-        $view = in_array($penjualan->nota_type, ['arjuna', 'decaa'], true) ? 'penjualan.print-faktur' : 'penjualan.print';
+        return $this->notaView($penjualan);
+    }
 
-        return view($view, [
+    private function notaView(Penjualan $penjualan)
+    {
+        if (in_array($penjualan->nota_type, ['arjuna', 'decaa'], true)) {
+            return view('invoice.'.$penjualan->nota_type, [
+                'doc' => \App\Support\InvoiceData::fromSale($penjualan),
+                'back' => auth()->user()->role === 'kasir'
+                    ? route('outlet.show', $penjualan->outlet_id)
+                    : route('penjualan.show', $penjualan->id),
+            ]);
+        }
+
+        return view('penjualan.print', [
             'penjualan' => $penjualan,
         ]);
     }
@@ -446,6 +501,8 @@ class PenjualanController extends Controller
         $data = $request->validate([
             'nota_type' => 'required|in:'.implode(',', array_keys(\App\Services\NotaNumberService::TYPES)),
             'reason' => 'required|string|max:255',
+            'sales_person' => 'nullable|string|max:100',
+            'shipped_via' => 'nullable|string|max:100',
         ]);
 
         try {
@@ -453,6 +510,7 @@ class PenjualanController extends Controller
         } catch (RuntimeException $e) {
             return back()->with('toast_error', $e->getMessage());
         }
+        $sale->update(\Illuminate\Support\Arr::only($data, ['sales_person', 'shipped_via']));
 
         return redirect()->route('penjualan.show', $sale->id)->with('toast_success', 'Jenis nota diganti. Nomor: '.$sale->code);
     }

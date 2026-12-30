@@ -130,6 +130,9 @@
             @if ($discountTotal > 0)
                 <tr class="disc-row"><td>Diskon Item ({{ $item->qty }}x {{ number_format($discountPerUnit, 0, ',', '.') }})</td><td class="disc-value">-{{ number_format($discountTotal, 0, ',', '.') }}</td></tr>
             @endif
+            @if ($item->item_discount > 0)
+                <tr class="disc-row"><td>Diskon Barang</td><td class="disc-value">-{{ number_format($item->item_discount, 0, ',', '.') }}</td></tr>
+            @endif
         @endforeach
     </table>
 
@@ -137,9 +140,15 @@
 
     <table class="totals">
         <tr><td class="label">Jumlah Item</td><td class="value">{{ $itemCount }}</td></tr>
-        <tr><td class="label">Subtotal</td><td class="value">@currency($subtotalBeforePromotion)</td></tr>
+        <tr><td class="label">Subtotal</td><td class="value">@currency($subtotalBeforePromotion - $penjualan->item_discount_total)</td></tr>
         @if ($promotionTotal > 0)<tr><td class="label">Diskon Rafaksi</td><td class="value">-@currency($promotionTotal)</td></tr>@endif
         @if ($voucherTotal > 0)<tr><td class="label">Voucher</td><td class="value">-@currency($voucherTotal)</td></tr>@endif
+        @if ($penjualan->nota_discount_total > 0)<tr><td class="label">Diskon</td><td class="value">-@currency($penjualan->nota_discount_total)</td></tr>@endif
+        @if ($penjualan->use_tax)
+            <tr><td class="label">PPN {{ $penjualan->ppn_rate + 0 }}%</td><td class="value">@currency($penjualan->ppn_amount)</td></tr>
+            @if ($penjualan->pph22_amount > 0)<tr><td class="label">PPh 22</td><td class="value">-@currency($penjualan->pph22_amount)</td></tr>@endif
+            @if ($penjualan->pph23_amount > 0)<tr><td class="label">PPh 23</td><td class="value">-@currency($penjualan->pph23_amount)</td></tr>@endif
+        @endif
         <tr class="grand-total"><td class="label">TOTAL</td><td class="value">@currency($grandTotal)</td></tr>
     </table>
 
@@ -161,7 +170,7 @@
     @if ($penjualan->outlet?->footer)
         <div class="center footer-msg">{!! $penjualan->outlet->footer !!}</div>
     @else
-        <div class="center footer-msg"><div>Harga Barang Sudah termasuk PPN</div><div>Terima Kasih Atas Kunjungan Anda</div></div>
+        <div class="center footer-msg"><div>Terima Kasih Atas Kunjungan Anda</div></div>
     @endif
     <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @mmccomputerpacitan</div>
 

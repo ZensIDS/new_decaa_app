@@ -4,10 +4,15 @@
         $initItems = $nota->exists
             ? $nota->items->map(fn ($i) => [
                 'product_id' => $i->product_id, 'nama' => $i->nama, 'satuan' => $i->satuan,
-                'qty' => $i->qty + 0, 'harga' => $i->harga + 0,
+                'qty' => $i->qty + 0, 'harga' => $i->harga + 0, 'pph_type' => $i->pph_type,
+                'discount_type' => $i->discount_type, 'discount_value' => $i->discount_value + 0,
             ])->values()->all()
             : [];
     }
+    $useDiscount = old('use_discount', $nota->use_discount || $nota->diskon > 0);
+    $useTax = old('use_tax', $nota->use_tax || $nota->ppn > 0);
+    $discountType = old('discount_type', $nota->discount_type ?: 'nominal');
+    $discountValue = old('discount_value', ($nota->discount_value ?: $nota->diskon) ?: '');
     $tanggalValue = old('tanggal', optional($nota->tanggal)->format('Y-m-d\TH:i') ?? now()->format('Y-m-d\TH:i'));
 @endphp
 
@@ -46,8 +51,16 @@
                 <div class="box-header with-border"><h3 class="box-title">Informasi Nota</h3></div>
                 <div class="box-body">
                     <div class="form-group">
-                        <label>No. Nota <small class="text-muted">(kosongkan = otomatis)</small></label>
-                        <input type="text" name="code" class="form-control" value="{{ old('code', $nota->code) }}" placeholder="NF-{{ now()->format('Ymd') }}-0001">
+                        <label>No. Nota</label>
+                        <input type="text" name="code" class="form-control" value="{{ old('code', $nota->code) }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Jenis Nota</label>
+                        <select name="nota_type" class="form-control">
+                            @foreach (\App\Services\NotaNumberService::TYPES as $value => $label)
+                                <option value="{{ $value }}" {{ old('nota_type', $nota->nota_type) === $value ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="form-group">
                         <label>Tanggal &amp; Jam</label>
@@ -88,6 +101,22 @@
                             <label>Kasir</label>
                             <input type="text" name="kasir_nama" class="form-control" value="{{ old('kasir_nama', $nota->kasir_nama) }}">
                         </div>
+                        <div class="col-sm-8 form-group">
+                            <label>Alamat Customer <small class="text-muted">(untuk INV A4)</small></label>
+                            <input type="text" name="customer_alamat" class="form-control" value="{{ old('customer_alamat', $nota->customer_alamat) }}">
+                        </div>
+                        <div class="col-sm-4 form-group">
+                            <label>Telp Customer</label>
+                            <input type="text" name="customer_telp" class="form-control" value="{{ old('customer_telp', $nota->customer_telp) }}">
+                        </div>
+                        <div class="col-sm-6 form-group">
+                            <label>Sales Person <small class="text-muted">(INV Arjuna)</small></label>
+                            <input type="text" name="sales_person" class="form-control" maxlength="100" value="{{ old('sales_person', $nota->sales_person) }}">
+                        </div>
+                        <div class="col-sm-6 form-group">
+                            <label>Shipped Via <small class="text-muted">(INV Arjuna)</small></label>
+                            <input type="text" name="shipped_via" class="form-control" maxlength="100" value="{{ old('shipped_via', $nota->shipped_via) }}">
+                        </div>
                         <div class="col-sm-6 form-group">
                             <label>Metode Pembayaran</label>
                             <input type="text" name="metode_bayar" class="form-control" list="nf-payments" value="{{ old('metode_bayar', $nota->metode_bayar) }}" placeholder="Tunai / Transfer / dll">
@@ -114,6 +143,11 @@
     <div class="box box-success">
         <div class="box-header with-border"><h3 class="box-title">Barang</h3></div>
         <div class="box-body">
+            <div class="form-group">
+                <label class="checkbox-inline"><input type="checkbox" name="use_discount" id="nf-use-discount" value="1" {{ $useDiscount ? 'checked' : '' }}> Diskon</label>
+                <label class="checkbox-inline"><input type="checkbox" name="use_tax" id="nf-use-tax" value="1" {{ $useTax ? 'checked' : '' }}> Pajak (PPN {{ $ppnRate + 0 }}% &amp; PPh)</label>
+                <label class="checkbox-inline" id="nf-force-wrap"><input type="checkbox" name="force_pph22" id="nf-force-pph22" value="1" {{ old('force_pph22', $nota->force_pph22) ? 'checked' : '' }}> Tetap hitung PPh 22 walau di bawah Rp{{ number_format($pph22Min, 0, ',', '.') }}</label>
+            </div>
             <div class="row" style="margin-bottom:10px">
                 <div class="col-sm-8 nf-search-wrap">
                     <input type="text" id="nf-q" class="form-control input-lg" placeholder="Cari barang (nama / kode) lalu Enter atau klik… bisa scan barcode">
@@ -132,7 +166,8 @@
                             <th style="width:90px">Satuan</th>
                             <th style="width:100px">Qty</th>
                             <th style="width:150px">Harga</th>
-                            <th style="width:150px" class="text-right">Subtotal</th>
+                            <th style="width:200px" class="nf-discount-only">Diskon barang</th>
+                            <th style="width:150px" class="text-right">Jumlah</th>
                             <th style="width:40px"></th>
                         </tr>
                     </thead>
@@ -142,20 +177,47 @@
             <p class="text-muted" id="nf-empty">Belum ada barang. Cari barang di atas atau klik “Barang Manual”.</p>
 
             <div class="row">
-                <div class="col-md-5 col-md-offset-7">
-                    <table class="table nf-sum">
-                        <tr><td>Subtotal</td><td class="text-right" id="nf-subtotal">0</td></tr>
-                        <tr><td><label style="margin:0;font-weight:normal"><input type="hidden" name="pakai_ppn" value="0"><input type="checkbox" name="pakai_ppn" id="nf-pakai-ppn" value="1" {{ old('pakai_ppn', $nota->ppn > 0) ? 'checked' : '' }}> Pakai PPN 11%</label></td><td class="text-right" id="nf-ppn">0</td></tr>
-                        <tr><td>Diskon (Rp)</td><td><input type="number" step="any" min="0" name="diskon" id="nf-diskon" class="form-control text-right" value="{{ old('diskon', $nota->diskon ? $nota->diskon + 0 : 0) }}"></td></tr>
-                        <tr><td><b>TOTAL</b></td><td class="text-right nf-big" id="nf-total">0</td></tr>
-                        <tr><td>Bayar (Rp)</td><td><input type="number" step="any" min="0" name="bayar" id="nf-bayar" class="form-control text-right" value="{{ old('bayar', $nota->exists ? $nota->bayar + 0 : '') }}"></td></tr>
-                        <tr><td>Kembali</td><td class="text-right" id="nf-kembali">0</td></tr>
+                <div class="col-md-6 nf-discount-only">
+                    <label>Diskon nota</label>
+                    <div class="row">
+                        <div class="col-xs-5">
+                            <select name="discount_type" id="nf-discount-type" class="form-control">
+                                <option value="nominal">Rp</option>
+                                <option value="percentage" {{ $discountType === 'percentage' ? 'selected' : '' }}>%</option>
+                            </select>
+                        </div>
+                        <div class="col-xs-7"><input type="text" inputmode="decimal" data-currency-input data-currency-toggle="nf-discount-type" name="discount_value" id="nf-discount-value" class="form-control" value="{{ $discountValue }}"></div>
+                    </div>
+                </div>
+                <div class="col-md-6 pull-right">
+                    <table class="table table-condensed nf-sum text-right">
+                        <tr><th>Subtotal</th><td id="nf-subtotal">0</td></tr>
+                        <tr class="nf-discount-only"><th>Diskon</th><td id="nf-discount">0</td></tr>
+                        <tr class="nf-tax-only"><th>PPN {{ $ppnRate + 0 }}%</th><td id="nf-ppn">0</td></tr>
+                        <tr class="nf-tax-only"><th>PPh 22</th><td id="nf-pph22">0</td></tr>
+                        <tr class="nf-tax-only"><th>PPh 23</th><td id="nf-pph23">0</td></tr>
+                        <tr><th>TOTAL</th><td class="nf-big" id="nf-total">0</td></tr>
+                        <tr><th>Kembali</th><td id="nf-kembali">0</td></tr>
                     </table>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-4 form-group">
+                    <label>Dibayar (kosong = tempo)</label>
+                    <div class="input-group">
+                        <input type="text" inputmode="numeric" data-currency-input name="bayar" id="nf-bayar" class="form-control" value="{{ old('bayar', $nota->bayar > 0 ? $nota->bayar + 0 : '') }}">
+                        <span class="input-group-btn"><button type="button" id="nf-pay-full" class="btn btn-default">Lunas</button></span>
+                    </div>
+                </div>
+                <div class="col-md-4 form-group">
+                    <label>Jatuh tempo (opsional)</label>
+                    <input type="date" name="due_date" class="form-control" value="{{ old('due_date', optional($nota->due_date)->format('Y-m-d')) }}">
                 </div>
             </div>
         </div>
         <div class="box-footer">
             <a href="{{ route('nota-fiktif.index') }}" class="btn btn-default">Batal</a>
+            <button type="button" id="nf-preview" class="btn btn-default"><i class="fa fa-eye"></i> Preview Nota</button>
             <button type="submit" class="btn btn-success pull-right"><i class="fa fa-save"></i> Simpan &amp; Lihat Nota</button>
         </div>
     </div>
@@ -165,7 +227,7 @@
 document.addEventListener('DOMContentLoaded', function () {
     var searchUrl = @json(route('nota-fiktif.products'));
     var init = @json(array_values($initItems));
-    var bayarTouched = {{ $nota->exists || old('bayar') !== null ? 'true' : 'false' }};
+    var ppnRate = @json($ppnRate), pph22Min = @json($pph22Min), total = 0;
     var tbody = document.querySelector('#nf-items tbody');
     var q = document.getElementById('nf-q');
     var box = document.getElementById('nf-results');
@@ -173,42 +235,97 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function fmt(n) { return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(n || 0); }
     function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+    // Input rupiah tampil dengan titik ribuan.
+    function money(v) { return Number(String(v).replace(/\D/g, '')) || 0; }
+    function byId(id) { return document.getElementById(id); }
+    function discount(base, type, text) {
+        var value = type === 'percentage' ? num(String(text).replace(',', '.')) : money(text);
+        value = Math.max(0, value);
+        return Math.min(base, Math.round(type === 'percentage' ? base * Math.min(100, value) / 100 : value));
+    }
+    // Sama dengan App\Services\SaleTaxCalculator::prorate.
+    function prorate(amount, weights) {
+        var sum = weights.reduce(function (a, b) { return a + b; }, 0);
+        if (amount <= 0 || sum <= 0) return weights.map(function () { return 0; });
+        var exact = weights.map(function (w) { return amount * w / sum; });
+        var shares = exact.map(Math.floor);
+        var left = amount - shares.reduce(function (a, b) { return a + b; }, 0);
+        exact.map(function (v, i) { return [v - shares[i], i]; })
+            .sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; })
+            .slice(0, left).forEach(function (x) { shares[x[1]]++; });
+        return shares;
+    }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
     function addRow(it) {
         var k = seq++;
         var tr = document.createElement('tr');
+        var name = 'items[' + k + ']';
+        var pph = it.pph_type || 'none';
+        var harga = it.harga == null ? 0 : Math.round(num(it.harga));
+        // Barang manual memilih PPh sendiri; barang master mengikuti kategori.
+        var pphField = it.product_id
+            ? '<input type="hidden" class="nf-pph" name="' + name + '[pph_type]" value="' + esc(pph) + '">'
+            : '<select class="form-control input-sm nf-pph nf-tax-only" name="' + name + '[pph_type]" style="margin-top:4px">' +
+                '<option value="none">Tanpa PPh</option><option value="pph22">PPh 22 (1,5%)</option><option value="pph23">PPh 23 (2%)</option></select>';
         tr.innerHTML =
             '<td><input type="hidden" name="items[' + k + '][product_id]" value="' + esc(it.product_id || '') + '">' +
-            '<input type="text" class="form-control" name="items[' + k + '][nama]" value="' + esc(it.nama) + '" required></td>' +
+            '<input type="text" class="form-control" name="items[' + k + '][nama]" value="' + esc(it.nama) + '" required>' + pphField + '</td>' +
             '<td><input type="text" class="form-control" name="items[' + k + '][satuan]" value="' + esc(it.satuan) + '"></td>' +
             '<td><input type="number" step="any" min="0" class="form-control text-right nf-qty" name="items[' + k + '][qty]" value="' + (it.qty == null ? 1 : it.qty) + '" required></td>' +
-            '<td><input type="number" step="any" min="0" class="form-control text-right nf-harga" name="items[' + k + '][harga]" value="' + (it.harga == null ? 0 : it.harga) + '" required></td>' +
+            '<td><input type="text" inputmode="numeric" data-currency-input class="form-control text-right nf-harga" name="' + name + '[harga]" value="' + harga + '" required></td>' +
+            '<td class="nf-discount-only"><div class="input-group">' +
+                '<input type="text" inputmode="decimal" data-currency-input data-currency-toggle="nf-disc-type-' + k + '" class="form-control nf-disc-value" name="' + name + '[discount_value]" value="' + esc(it.discount_value || '') + '">' +
+                '<span class="input-group-btn" style="width:70px"><select class="form-control nf-disc-type" id="nf-disc-type-' + k + '" name="' + name + '[discount_type]"><option value="nominal">Rp</option><option value="percentage">%</option></select></span>' +
+            '</div></td>' +
             '<td class="text-right nf-sub">0</td>' +
             '<td><button type="button" class="btn btn-xs btn-danger nf-del"><i class="fa fa-times"></i></button></td>';
         tbody.appendChild(tr);
+        tr.querySelector('.nf-disc-type').value = it.discount_type || 'nominal';
+        if (!it.product_id) tr.querySelector('.nf-pph').value = pph;
+        window.initCurrencyInputs(tr);
         recalc();
         return tr;
     }
 
     function recalc() {
-        var sub = 0;
-        tbody.querySelectorAll('tr').forEach(function (tr) {
-            var s = num(tr.querySelector('.nf-qty').value) * num(tr.querySelector('.nf-harga').value);
-            tr.querySelector('.nf-sub').textContent = fmt(s);
-            sub += s;
+        var useDiscount = byId('nf-use-discount').checked, useTax = byId('nf-use-tax').checked;
+        var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+        var lines = rows.map(function (tr) {
+            var amount = Math.round(num(tr.querySelector('.nf-qty').value) * money(tr.querySelector('.nf-harga').value));
+            var cut = useDiscount ? discount(amount, tr.querySelector('.nf-disc-type').value, tr.querySelector('.nf-disc-value').value) : 0;
+            tr.querySelector('.nf-sub').textContent = fmt(amount - cut);
+            return { dpp: amount - cut, type: tr.querySelector('.nf-pph').value };
         });
-        var diskon = Math.min(num(document.getElementById('nf-diskon').value), sub);
-        var ppn = document.getElementById('nf-pakai-ppn').checked ? Math.round(sub * {{ \App\Models\NotaFiktif::PPN_RATE }}) : 0;
-        var total = sub + ppn - diskon;
-        var bayarEl = document.getElementById('nf-bayar');
-        if (!bayarTouched) bayarEl.value = total ? total : '';
-        var bayar = bayarEl.value === '' ? total : num(bayarEl.value);
-        document.getElementById('nf-subtotal').textContent = fmt(sub);
-        document.getElementById('nf-ppn').textContent = fmt(ppn);
-        document.getElementById('nf-total').textContent = fmt(total);
-        document.getElementById('nf-kembali').textContent = fmt(Math.max(0, bayar - total));
-        document.getElementById('nf-empty').style.display = tbody.children.length ? 'none' : '';
+        var after = lines.map(function (l) { return l.dpp; });
+        var afterSum = after.reduce(function (a, b) { return a + b; }, 0);
+        var nota = useDiscount ? discount(afterSum, byId('nf-discount-type').value, byId('nf-discount-value').value) : 0;
+        prorate(nota, after).forEach(function (share, i) { lines[i].dpp -= share; });
+
+        var dpp = afterSum - nota, pph22Dpp = 0, pph22 = 0, pph23 = 0;
+        lines.forEach(function (l) { if (l.type === 'pph22') pph22Dpp += l.dpp; });
+        var apply22 = pph22Dpp > pph22Min || byId('nf-force-pph22').checked;
+        if (useTax) {
+            lines.forEach(function (l) {
+                if (l.type === 'pph22' && apply22) pph22 += Math.round(l.dpp * 1.5 / 100);
+                if (l.type === 'pph23') pph23 += Math.round(l.dpp * 2 / 100);
+            });
+        }
+        var ppn = useTax ? Math.round(dpp * ppnRate / 100) : 0;
+        total = dpp + ppn - pph22 - pph23;
+
+        document.querySelectorAll('.nf-discount-only').forEach(function (el) { el.style.display = useDiscount ? '' : 'none'; });
+        document.querySelectorAll('.nf-tax-only').forEach(function (el) { el.style.display = useTax ? '' : 'none'; });
+        byId('nf-force-wrap').style.display = useTax && pph22Dpp > 0 && pph22Dpp <= pph22Min ? '' : 'none';
+
+        byId('nf-subtotal').textContent = fmt(afterSum);
+        byId('nf-discount').textContent = '-' + fmt(nota);
+        byId('nf-ppn').textContent = fmt(ppn);
+        byId('nf-pph22').textContent = '-' + fmt(pph22);
+        byId('nf-pph23').textContent = '-' + fmt(pph23);
+        byId('nf-total').textContent = fmt(total);
+        byId('nf-kembali').textContent = fmt(Math.max(0, money(byId('nf-bayar').value) - total));
+        byId('nf-empty').style.display = tbody.children.length ? 'none' : '';
     }
 
     function addProduct(p) {
@@ -221,7 +338,7 @@ document.addEventListener('DOMContentLoaded', function () {
             qi.value = num(qi.value) + 1;
             recalc();
         } else {
-            addRow({ product_id: p.id, nama: p.name, satuan: p.satuan, qty: 1, harga: p.harga });
+            addRow({ product_id: p.id, nama: p.name, satuan: p.satuan, qty: 1, harga: p.harga, pph_type: p.pph_type });
         }
         q.value = ''; hide(); q.focus();
     }
@@ -268,10 +385,37 @@ document.addEventListener('DOMContentLoaded', function () {
         var b = e.target.closest('.nf-del');
         if (b) { b.closest('tr').remove(); recalc(); }
     });
-    document.getElementById('nf-diskon').addEventListener('input', recalc);
-    // Ganti pilihan PPN: nilai Bayar mengikuti Total lagi
-    document.getElementById('nf-pakai-ppn').addEventListener('change', function () { bayarTouched = false; recalc(); });
-    document.getElementById('nf-bayar').addEventListener('input', function () { bayarTouched = this.value !== ''; recalc(); });
+    // Ganti Rp/% mengosongkan nilai agar angka lama tidak salah arti.
+    tbody.addEventListener('change', function (e) {
+        if (!e.target.classList.contains('nf-disc-type')) return;
+        e.target.closest('tr').querySelector('.nf-disc-value').value = '';
+        recalc();
+    });
+    byId('nf-discount-type').addEventListener('change', function () { byId('nf-discount-value').value = ''; recalc(); });
+    ['nf-use-discount', 'nf-use-tax', 'nf-force-pph22'].forEach(function (id) { byId(id).addEventListener('change', recalc); });
+    ['nf-discount-value', 'nf-bayar'].forEach(function (id) { byId(id).addEventListener('input', recalc); });
+    byId('nf-pay-full').addEventListener('click', function () { byId('nf-bayar').value = fmt(total); recalc(); });
+
+    byId('nf-preview').addEventListener('click', function () {
+        var form = byId('nf-form'), button = this;
+        if (!tbody.children.length) return alert('Minimal pilih 1 barang.');
+        if (!form.reportValidity()) return;
+        window.rawCurrencyInputs(form);
+        var payload = new FormData(form);
+        window.initCurrencyInputs(form);
+        payload.delete('_method');
+        payload.append('nota_id', @json($nota->id));
+        button.disabled = true;
+        fetch(@json(route('nota-fiktif.preview')), { method: 'POST', body: payload, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) {
+                return r.json().then(function (res) {
+                    if (!r.ok) throw new Error(res.errors ? Object.values(res.errors).join('\n') : res.message);
+                    window.showNotaPreview(res.html);
+                });
+            })
+            .catch(function (err) { alert(err.message || 'Preview gagal.'); })
+            .finally(function () { button.disabled = false; });
+    });
 
     document.getElementById('nf-outlet').addEventListener('change', function () {
         var o = this.options[this.selectedIndex];
@@ -282,7 +426,12 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.getElementById('nf-form').addEventListener('submit', function (e) {
-        if (!tbody.children.length) { e.preventDefault(); alert('Minimal pilih 1 barang.'); }
+        if (!tbody.children.length) { e.preventDefault(); alert('Minimal pilih 1 barang.'); window.initCurrencyInputs(this); return; }
+        var paid = money(byId('nf-bayar').value);
+        if (!confirm(paid >= total ? 'Simpan nota LUNAS?' : 'Simpan sebagai TEMPO, sisa Rp ' + fmt(total - paid) + '?')) {
+            e.preventDefault();
+            window.initCurrencyInputs(this);
+        }
     });
     // Enter di kolom isian jangan men-submit form tanpa sengaja
     document.getElementById('nf-form').addEventListener('keydown', function (e) {

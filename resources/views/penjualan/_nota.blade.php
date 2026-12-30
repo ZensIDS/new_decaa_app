@@ -27,6 +27,14 @@
                     <label>Alasan</label>
                     <input type="text" name="reason" class="form-control" maxlength="255" value="{{ old('reason') }}" required>
                 </div>
+                <div class="col-md-6 form-group">
+                    <label>Sales Person <small class="text-muted">(INV Arjuna)</small></label>
+                    <input type="text" name="sales_person" class="form-control" maxlength="100" value="{{ old('sales_person', $penjualan->sales_person) }}">
+                </div>
+                <div class="col-md-6 form-group">
+                    <label>Shipped Via <small class="text-muted">(INV Arjuna)</small></label>
+                    <input type="text" name="shipped_via" class="form-control" maxlength="100" value="{{ old('shipped_via', $penjualan->shipped_via) }}">
+                </div>
                 <div class="col-md-2 form-group">
                     <label>&nbsp;</label>
                     <button type="submit" class="btn btn-info btn-block">Ganti</button>

@@ -201,6 +201,8 @@ class CashierSaleService
             $order = Penjualan::create([
                 'code' => $issued['code'],
                 'nota_type' => $notaType,
+                'sales_person' => $data['sales_person'] ?? null,
+                'shipped_via' => $data['shipped_via'] ?? null,
                 'customer_id' => filled($data['customer_id'] ?? null)
                     ? $data['customer_id']
                     : \App\Models\User::defaultCustomer()->id,
@@ -325,7 +327,12 @@ class CashierSaleService
     {
         $qty = collect($items)->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('qty'));
 
+        // whereIn mengembalikan urutan id; kembalikan ke urutan barang di form.
+        $order = $qty->keys()->map(fn ($id) => (int) $id)->flip();
+
         return \App\Models\Product::whereIn('id', $qty->keys())->get()
+            ->sortBy(fn ($product) => $order[$product->id])
+            ->values()
             ->each(fn ($product) => $product->setRelation('pivot', (object) ['qty' => $qty[$product->id]]));
     }
 

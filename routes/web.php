@@ -81,6 +81,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::get('/penjualan/rekap', [PenjualanController::class, 'rekap'])->name('penjualan.rekap');
     Route::get('/penjualan/{penjualan}/detail', [PenjualanController::class, 'detail'])->name('penjualan.detail');
     Route::get('/penjualan/products', [PenjualanController::class, 'products'])->name('penjualan.products');
+    Route::post('/penjualan/preview', [PenjualanController::class, 'preview'])->name('penjualan.preview');
     Route::resource('/penjualan', PenjualanController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
     Route::get('/penjualan/{penjualan}/print', [PenjualanController::class, 'print'])->name('penjualan.print');
     Route::post('/penjualan/{penjualan}/nota', [PenjualanController::class, 'changeNota'])->name('penjualan.nota');
@@ -380,6 +381,7 @@ Route::middleware(['auth', 'role:superadmin'])->prefix('nota-fiktif')->name('not
     Route::get('/produk', [NotaFiktifController::class, 'products'])->name('products');
     Route::get('/buat', [NotaFiktifController::class, 'create'])->name('create');
     Route::post('/', [NotaFiktifController::class, 'store'])->name('store');
+    Route::post('/preview', [NotaFiktifController::class, 'preview'])->name('preview');
     Route::get('/{notaFiktif}', [NotaFiktifController::class, 'show'])->name('show');
     Route::get('/{notaFiktif}/edit', [NotaFiktifController::class, 'edit'])->name('edit');
     Route::put('/{notaFiktif}', [NotaFiktifController::class, 'update'])->name('update');

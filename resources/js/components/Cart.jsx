@@ -7,6 +7,7 @@ import CartTable from "./CartTable";
 import Gallery from "./Gallery";
 import { parseIdNumber } from "../utils";
 import { calculateSale } from "../sale-tax";
+import { showNotaPreview } from "../nota-preview";
 import DiscountTaxPanel, { emptyAdjustment } from "./DiscountTaxPanel";
 
 const ProductSearchModal = ({ open, inputRef, search, onSearch, products, productsLoading, onAddProduct, onClose }) => {
@@ -69,6 +70,8 @@ const Cart = () => {
     const [barcode, setBarcode] = useState("");
     const [search, setSearch] = useState("");
     const [paidAmount, setPaidAmount] = useState("");
+    const [salesPerson, setSalesPerson] = useState("");
+    const [shippedVia, setShippedVia] = useState("");
     // Jenis nota diingat per perangkat (mengikuti printer yang dipakai).
     const [notaType, setNotaType] = useState(() => window.localStorage.getItem("pos-nota-type") || "struk58");
     const [errorMessage, setErrorMessage] = useState("");
@@ -421,11 +424,61 @@ const Cart = () => {
         setPaymentMethodId("");
         setPaymentReference("");
         setPaidAmount("");
+        setSalesPerson("");
+        setShippedVia("");
         setBarcode("");
         setSelectedCartProductId(null);
         setCompletedSale(null);
         setErrorMessage("");
         barcodeRef.current?.focus();
+    };
+
+    const buildPayload = (paid) => {
+        const method = paymentMethods.find((item) => String(item.id) === String(paymentMethodId));
+        const cash = !paymentMethodId || /tunai|cash/i.test(method?.name || "Tunai");
+
+        return {
+            outlet_id: outlet.id,
+            customer_id: customerId || null,
+            paid_amount: paid,
+            nota_type: notaType,
+            sales_person: salesPerson.trim() || null,
+            shipped_via: shippedVia.trim() || null,
+            payment_method_id: paymentMethodId || null,
+            payment_method_name: method?.name || "Tunai",
+            payment_reference: cash ? null : paymentReference.trim() || null,
+            voucher_codes: appliedVouchers.map((voucher) => voucher.code),
+            use_discount: adjustment.useDiscount,
+            discount_type: adjustment.notaType,
+            discount_value: Number(adjustment.notaValue) || 0,
+            item_discounts: cart
+                .filter((item) => Number(adjustment.items[item.id]?.value) > 0)
+                .map((item) => ({
+                    product_id: item.id,
+                    discount_type: adjustment.items[item.id].type,
+                    discount_value: Number(adjustment.items[item.id].value),
+                })),
+            use_tax: adjustment.useTax,
+            force_pph22: adjustment.forcePph22,
+            promotion_codes: appliedPromotions.map((promotion) => promotion.code),
+        };
+    };
+
+    // Boleh preview sebelum uang diterima diisi.
+    const handlePreview = () => {
+        if (!cart.length || isSubmitting || completedSale) return;
+
+        setErrorMessage("");
+        axios.post("/penjualan/preview", buildPayload(Math.max(parseIdNumber(paidAmount), grandTotal)))
+            .then((response) => showNotaPreview(response.data.html))
+            .catch((error) => {
+                const errors = error.response?.data?.errors;
+                setErrorMessage(
+                    (errors && Object.values(errors).flat().join(" "))
+                    || error.response?.data?.message
+                    || "Preview gagal."
+                );
+            });
     };
 
     const handleSubmit = () => {
@@ -457,29 +510,7 @@ const Cart = () => {
 
         submitLockRef.current = true;
         setIsSubmitting(true);
-        axios.post("/penjualan", {
-            outlet_id: outlet.id,
-            customer_id: customerId || null,
-            paid_amount: paidValue,
-            nota_type: notaType,
-            payment_method_id: paymentMethodId || null,
-            payment_method_name: paymentMethodName,
-            payment_reference: isCash ? null : paymentReference.trim() || null,
-            voucher_codes: appliedVouchers.map((voucher) => voucher.code),
-            use_discount: adjustment.useDiscount,
-            discount_type: adjustment.notaType,
-            discount_value: Number(adjustment.notaValue) || 0,
-            item_discounts: cart
-                .filter((item) => Number(adjustment.items[item.id]?.value) > 0)
-                .map((item) => ({
-                    product_id: item.id,
-                    discount_type: adjustment.items[item.id].type,
-                    discount_value: Number(adjustment.items[item.id].value),
-                })),
-            use_tax: adjustment.useTax,
-            force_pph22: adjustment.forcePph22,
-            promotion_codes: appliedPromotions.map((promotion) => promotion.code),
-        }).then((response) => {
+        axios.post("/penjualan", buildPayload(paidValue)).then((response) => {
             window.localStorage.setItem("last-pos-sale", response.data.order.id);
             submitLockRef.current = false;
             setIsSubmitting(false);
@@ -574,7 +605,7 @@ const Cart = () => {
         };
         window.addEventListener("keydown", shortcut);
         return () => window.removeEventListener("keydown", shortcut);
-    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search, adjustment, notaType]);
+    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search, adjustment, notaType, salesPerson, shippedVia]);
 
     return (
         <div className="row pos-cashier-layout">
@@ -620,7 +651,7 @@ const Cart = () => {
                                     ppnRate={taxConfig.ppnRate}
                                     pph22Min={taxConfig.pph22Min}
                                 />
-                                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", border: "1px solid #ddd", borderTop: 0 }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", border: "1px solid #ddd", borderTop: 0, flexWrap: "wrap" }}>
                                     <label htmlFor="pos-nota-type" style={{ margin: 0 }}>Jenis nota</label>
                                     <select
                                         id="pos-nota-type"
@@ -637,6 +668,31 @@ const Cart = () => {
                                         <option value="arjuna">INV A4 Arjuna</option>
                                         <option value="decaa">INV A4 Decaa</option>
                                     </select>
+                                    <button type="button" className="btn btn-default btn-sm" onClick={handlePreview} disabled={!cart.length}>
+                                        Preview Nota
+                                    </button>
+                                    {notaType === "arjuna" && (<>
+                                        <input
+                                            type="text"
+                                            className="form-control input-sm"
+                                            style={{ width: 160 }}
+                                            maxLength={100}
+                                            placeholder="Sales Person"
+                                            aria-label="Sales Person"
+                                            value={salesPerson}
+                                            onChange={(event) => setSalesPerson(event.target.value)}
+                                        />
+                                        <input
+                                            type="text"
+                                            className="form-control input-sm"
+                                            style={{ width: 160 }}
+                                            maxLength={100}
+                                            placeholder="Shipped Via"
+                                            aria-label="Shipped Via"
+                                            value={shippedVia}
+                                            onChange={(event) => setShippedVia(event.target.value)}
+                                        />
+                                    </>)}
                                 </div>
                             </>
                         )}

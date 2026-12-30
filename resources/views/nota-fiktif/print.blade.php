@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Nota {{ $nota->code }}</title>
     @php
-        $paper = in_array(request('paper'), ['58', '80'], true) ? request('paper') : '58';
+        $paper = in_array(request('paper'), ['58', '80'], true) ? request('paper') : ($nota->nota_type === 'struk80' ? '80' : '58');
         $printable = $paper === '58' ? '48mm' : '72mm';
         $baseFont = $paper === '58' ? '12px' : '14px';
         $smallFont = $paper === '58' ? '11px' : '12px';
@@ -76,6 +76,9 @@
                 <td>{{ $fmtQty($item->qty) }}{{ $item->satuan ? ' ' . $item->satuan : '' }} x {{ number_format($item->harga, 0, ',', '.') }}</td>
                 <td class="price-col">{{ number_format($item->subtotal, 0, ',', '.') }}</td>
             </tr>
+            @if ($item->item_discount > 0)
+                <tr class="item-row qty-price"><td>Diskon Barang</td><td class="price-col">-{{ number_format($item->item_discount, 0, ',', '.') }}</td></tr>
+            @endif
         @endforeach
     </table>
 
@@ -83,9 +86,11 @@
 
     <table class="totals">
         <tr><td>Jumlah Item</td><td class="value">{{ $fmtQty($itemCount) }}</td></tr>
-        <tr><td>Subtotal</td><td class="value">@currency($nota->subtotal)</td></tr>
-        <tr><td>PPN</td><td class="value">@currency($nota->ppn)</td></tr>
+        <tr><td>Subtotal</td><td class="value">@currency($nota->subtotal - $nota->item_discount_total)</td></tr>
         @if ($nota->diskon > 0)<tr><td>Diskon</td><td class="value">-@currency($nota->diskon)</td></tr>@endif
+        @if ($nota->ppn > 0)<tr><td>PPN{{ $nota->ppn_rate > 0 ? ' '.($nota->ppn_rate + 0).'%' : '' }}</td><td class="value">@currency($nota->ppn)</td></tr>@endif
+        @if ($nota->pph22_amount > 0)<tr><td>PPh 22</td><td class="value">-@currency($nota->pph22_amount)</td></tr>@endif
+        @if ($nota->pph23_amount > 0)<tr><td>PPh 23</td><td class="value">-@currency($nota->pph23_amount)</td></tr>@endif
         <tr class="grand-total"><td>TOTAL</td><td class="value">@currency($nota->total)</td></tr>
     </table>
 
@@ -93,7 +98,11 @@
 
     <table class="totals">
         <tr><td>{{ $nota->metode_bayar ?: 'Tunai' }}</td><td class="value">@currency($nota->bayar)</td></tr>
-        <tr><td>Kembali</td><td class="value">@currency($nota->kembali)</td></tr>
+        @if ($nota->total > $nota->bayar)
+            <tr><td>SISA</td><td class="value">@currency($nota->total - $nota->bayar)</td></tr>
+        @else
+            <tr><td>Kembali</td><td class="value">@currency($nota->kembali)</td></tr>
+        @endif
         @if ($nota->referensi)<tr class="small"><td>Ref.</td><td class="value">{{ $nota->referensi }}</td></tr>@endif
     </table>
 
@@ -103,19 +112,21 @@
         <div class="center footer-msg">{{ $nota->footer }}</div>
     @endif
 
+    {{-- Saat preview nota belum punya id, jadi tautan tidak dibuat. --}}
+    @if ($nota->exists)
     <div class="no-print">
         <a href="{{ route('nota-fiktif.index') }}">Kembali ke Riwayat</a>
         <button type="button" class="primary" onclick="window.print(); return false;">Print {{ $paper }}mm</button>
         <div class="papers">
             <a href="{{ route('nota-fiktif.show', [$nota, 'paper' => '58']) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
             <a href="{{ route('nota-fiktif.show', [$nota, 'paper' => '80']) }}" class="{{ $paper === '80' ? 'active' : '' }}">Kertas 80mm</a>
-            <a href="{{ route('nota-fiktif.show', [$nota, 'paper' => 'faktur']) }}">Faktur</a>
         </div>
         <a href="{{ route('nota-fiktif.edit', $nota) }}">Edit Nota</a>
         <div class="tips">
             Di dialog print: pilih ukuran kertas <b>{{ $paper }}mm</b>, Margins <b>None</b>, Scale <b>100%</b>, matikan <b>Headers and footers</b>.
         </div>
     </div>
+    @endif
 </body>
 
 </html>

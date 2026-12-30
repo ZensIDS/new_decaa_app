@@ -1,4 +1,7 @@
 {
+  "_nota-preview-eca65cdf.js": {
+    "file": "assets/nota-preview-eca65cdf.js"
+  },
   "resources/js/pos.css": {
     "file": "assets/pos-5d71ff93.css",
     "src": "resources/js/pos.css"
@@ -7,12 +10,18 @@
     "css": [
       "assets/pos-5d71ff93.css"
     ],
-    "file": "assets/pos-a5ed22e4.js",
+    "file": "assets/pos-4e0844fe.js",
+    "imports": [
+      "_nota-preview-eca65cdf.js"
+    ],
     "isEntry": true,
     "src": "resources/js/pos.js"
   },
   "resources/js/site.js": {
-    "file": "assets/site-669c2639.js",
+    "file": "assets/site-a7ac2d48.js",
+    "imports": [
+      "_nota-preview-eca65cdf.js"
+    ],
     "isEntry": true,
     "src": "resources/js/site.js"
   },
