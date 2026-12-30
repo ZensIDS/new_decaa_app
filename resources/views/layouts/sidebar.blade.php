@@ -21,7 +21,7 @@
         </li>
         @if (in_array($role, ['staff-outlet', 'kasir']))
             <li class="{{ request()->is('penjualan*') || request()->routeIs('outlet.show') ? 'active' : '' }}">
-                <a href="{{ route('penjualan.create') }}"><i class="fa fa-shopping-cart"></i><span>Kasir POS</span></a>
+                <a href="{{ route('penjualan.create') }}"><i class="fa fa-shopping-cart"></i><span>{{ $role === 'kasir' ? 'Kasir POS' : 'Buat Penjualan' }}</span></a>
             </li>
         @endif
 

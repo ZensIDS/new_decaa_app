@@ -88,6 +88,17 @@ class User extends Authenticatable
             && \Illuminate\Support\Facades\DB::table('division_user')->where('user_id', $this->id)->exists();
     }
 
+    /** ID divisi yang membatasi data penjualan user ini. null = tidak dibatasi. */
+    public function assignedDivisionIds(): ?array
+    {
+        if (! $this->isDivisionRestricted()) {
+            return null;
+        }
+
+        return \Illuminate\Support\Facades\DB::table('division_user')
+            ->where('user_id', $this->id)->pluck('division_id')->all();
+    }
+
     /** Divisi aktif yang boleh dipakai user ini (opsional dibatasi satu outlet). */
     public function allowedDivisions(?int $outletId = null)
     {

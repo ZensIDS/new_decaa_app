@@ -1,6 +1,6 @@
 # Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
 
-Status: **Tahap A sudah dikirim, menunggu uji.**
+Status: **Tahap A dan B sudah dikirim, menunggu uji.**
 
 ## Aturan kerja
 - Todolist sudah di-OK.
@@ -58,12 +58,13 @@ Status: **Tahap A sudah dikirim, menunggu uji.**
 - [x] `division_id` di `penjualans`
 
 ## Tahap B: Alur Penjualan per Role
-- [ ] Role `kasir`: alur sekarang (buka/tutup kasir), pilih divisi bila punya lebih dari satu
-- [ ] Role lain: form input penjualan baru (pilih outlet, divisi, barang, pembayaran) tanpa sesi kasir
-- [ ] User dengan satu outlet dan satu divisi terisi otomatis
-- [ ] Validasi di server: divisi harus milik outlet dan diizinkan untuk user
-- [ ] Form biasa dibuat dengan Blade + jQuery (tidak mengubah konfigurasi Vite)
-- [ ] Pembatasan divisi diterapkan di server pada semua halaman penjualan
+### B1 (dikirim)
+- [x] Pilih divisi di layar kasir (otomatis bila hanya satu), divalidasi server
+- [x] Pembatasan divisi di daftar, ringkasan, rekap, detail, cetak, hapus penjualan
+- [x] Role Kasir di form user, outlet wajib
+### B2 (dikirim)
+- [x] Role selain kasir: form input penjualan biasa (Blade + jQuery) tanpa sesi kasir
+- [x] Status Lunas / Belum Lunas (pelunasan bertahap dikerjakan di E2)
 
 ## Tahap C: Kategori PPh
 - [ ] `categories.pph_type`: tidak ada / PPh 22 (1,5%) / PPh 23 (2%)
@@ -114,6 +115,7 @@ Status: **Tahap A sudah dikirim, menunggu uji.**
 - [ ] Laporan Piutang, didaftarkan di `config/laporan.php` beserta filter divisi
 - [ ] Perbarui keterangan All Stock (tidak ada lagi HPP + Pajak)
 - [ ] Laporan Kasir dan Laba Rugi disesuaikan
+- [ ] Pembatasan divisi di dashboard, laporan Excel/PDF, dan retur
 
 ## Tahap J: Uji Akhir
 - [ ] Skenario: tanpa centang, diskon saja, pajak saja, keduanya, campuran PPh, ganti nota, retur, tiap role

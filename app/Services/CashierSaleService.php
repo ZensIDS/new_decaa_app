@@ -24,7 +24,10 @@ class CashierSaleService
     public function checkout(Authenticatable $user, array $data): Penjualan
     {
         $outletId = (int) $data['outlet_id'];
-        $cart = $user->cart()
+        // plain = form penjualan biasa (selain kasir): barang dari form, tanpa sesi kasir, boleh tempo.
+        $plain = ! empty($data['items']);
+
+        $cart = $plain ? $this->itemsFromForm($data['items']) : $user->cart()
             ->wherePivot('outlet_id', (string) $outletId)
             ->withPivot('qty', 'serial_number', 'stock_id', 'owner_stock_id', 'outlet_id')
             ->get();
@@ -42,18 +45,18 @@ class CashierSaleService
             throw new RuntimeException('Keranjang masih kosong.');
         }
 
-        return DB::transaction(function () use ($user, $data, $cart, $outletId) {
-            $cashierSession = CashierSession::query()
+        return DB::transaction(function () use ($user, $data, $cart, $outletId, $plain) {
+            $cashierSession = $plain ? null : CashierSession::query()
                 ->where('outlet_id', $outletId)
                 ->where('cashier_id', $user->getAuthIdentifier())
                 ->where('status', 'open')
                 ->lockForUpdate()
                 ->first();
-            if (! $cashierSession) {
+            if (! $plain && ! $cashierSession) {
                 throw new RuntimeException('Buka kasir dan input saldo awal cash drawer sebelum memproses penjualan.');
             }
-            $cashierShift = $cashierSession->activeShifts()->first();
-            if (! $cashierShift) {
+            $cashierShift = $cashierSession?->activeShifts()->first();
+            if (! $plain && ! $cashierShift) {
                 throw new RuntimeException('Isi nama kasir atau lakukan ganti shift sebelum memproses penjualan.');
             }
 
@@ -139,7 +142,7 @@ class CashierSaleService
             $voucherTotal = array_sum($voucherAmounts);
             $grandTotal = max(0, $subtotal - $voucherTotal);
             $paidAmount = (float) ($data['paid_amount'] ?? 0);
-            if ($paidAmount < $grandTotal) {
+            if (! $plain && $paidAmount < $grandTotal) {
                 throw new RuntimeException('Uang Diterima (F9) kurang dari Grand Total.');
             }
 
@@ -156,9 +159,12 @@ class CashierSaleService
                     ? $data['customer_id']
                     : \App\Models\User::defaultCustomer()->id,
                 'outlet_id' => $outletId,
+                'division_id' => $data['division_id'] ?? null,
                 'kasir_id' => $user->getAuthIdentifier(),
-                'cashier_session_id' => $cashierSession->id,
-                'cashier_shift_id' => $cashierShift->id,
+                'cashier_session_id' => $cashierSession?->id,
+                'cashier_shift_id' => $cashierShift?->id,
+                'payment_status' => $paidAmount >= $grandTotal ? 'lunas' : ($paidAmount > 0 ? 'sebagian' : 'belum'),
+                'due_date' => $paidAmount >= $grandTotal ? null : ($data['due_date'] ?? null),
                 'voucher_id' => $vouchers->first()?->id,
                 'salesman_id' => $data['salesman_id'] ?? null,
                 'discount' => $discountTotal,
@@ -169,7 +175,7 @@ class CashierSaleService
                 'voucher_total' => $voucherTotal,
                 'grand_total' => $grandTotal,
                 'paid_amount' => $paidAmount,
-                'change_amount' => $paidAmount - $grandTotal,
+                'change_amount' => max(0, $paidAmount - $grandTotal),
                 'payment_method_id' => $data['payment_method_id'] ?? null,
                 'payment_method_name' => $data['payment_method_name'] ?? null,
                 'payment_reference' => $data['payment_reference'] ?? null,
@@ -236,10 +242,21 @@ class CashierSaleService
                 ]);
             }
 
-            $user->cart()->wherePivot('outlet_id', (string) $outletId)->detach();
+            if (! $plain) {
+                $user->cart()->wherePivot('outlet_id', (string) $outletId)->detach();
+            }
 
             return $order->load(['items.product', 'cashierShift', 'vouchers', 'promotionApplications.promotion', 'paymentMethod']);
         });
+    }
+
+    /** Bentuk baris form disamakan dengan isi keranjang ($product->pivot->qty). */
+    private function itemsFromForm(array $items)
+    {
+        $qty = collect($items)->groupBy('product_id')->map(fn ($rows) => (int) $rows->sum('qty'));
+
+        return \App\Models\Product::whereIn('id', $qty->keys())->get()
+            ->each(fn ($product) => $product->setRelation('pivot', (object) ['qty' => $qty[$product->id]]));
     }
 
     private function lockedStocksForCartItem($product, int $outletId)

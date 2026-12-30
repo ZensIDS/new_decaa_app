@@ -28,6 +28,20 @@
                 @endif
             </div>
             <div class="pos-header-actions">
+                @if ($divisions->count() === 1)
+                    <span class="label label-primary">Divisi: {{ $divisions->first()->name }}</span>
+                @elseif ($divisions->count() > 1)
+                    <form action="{{ route('outlet.division', $outlet->id) }}" method="POST" style="display:inline-block;">
+                        @csrf
+                        <select name="division_id" class="form-control input-sm" onchange="this.form.submit()"
+                            style="{{ $currentDivision ? '' : 'border:2px solid #dd4b39;' }}">
+                            <option value="" disabled {{ $currentDivision ? '' : 'selected' }}>-- Pilih divisi --</option>
+                            @foreach ($divisions as $division)
+                                <option value="{{ $division->id }}" {{ $currentDivision?->id === $division->id ? 'selected' : '' }}>{{ $division->name }}</option>
+                            @endforeach
+                        </select>
+                    </form>
+                @endif
                 {{-- <span class="pos-shortcuts">F2 Cari · F3 Scan · F8 Voucher · F10 Process</span> --}}
                 <a class="btn btn-xs btn-warning" href="{{ route('refundPenjualan.create', ['outlet_id' => $outlet->id]) }}">
                     <i class="fa fa-exchange"></i> Retur barang

@@ -78,6 +78,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::get('/penjualan/summary', [PenjualanController::class, 'summary'])->name('penjualan.summary');
     Route::get('/penjualan/rekap', [PenjualanController::class, 'rekap'])->name('penjualan.rekap');
     Route::get('/penjualan/{penjualan}/detail', [PenjualanController::class, 'detail'])->name('penjualan.detail');
+    Route::get('/penjualan/products', [PenjualanController::class, 'products'])->name('penjualan.products');
     Route::resource('/penjualan', PenjualanController::class)->only(['index', 'create', 'store', 'show', 'destroy']);
     Route::get('/penjualan/{penjualan}/print', [PenjualanController::class, 'print'])->name('penjualan.print');
     Route::get('/refundPenjualan/invoices', [RefundPenjualanController::class, 'invoices'])->name('refundPenjualan.invoices');
@@ -106,6 +107,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::resource('/kas', KasController::class);
     Route::get('/outlet/{outlet}/products', [ProductController::class, 'outletProducts'])
         ->name('outlet.products');
+    Route::post('/outlet/{outlet}/division', [OutletController::class, 'selectDivision'])->name('outlet.division');
     Route::resource('/outlet', OutletController::class);
     Route::get('/outlet/{outlet_id}/kas', [OutletController::class, 'getKas']);
     Route::resource('/supplier', SupplierController::class);

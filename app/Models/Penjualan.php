@@ -33,6 +33,8 @@ class Penjualan extends Model
         'payment_method_name',
         'payment_reference',
         'status',
+        'payment_status',
+        'due_date',
     ];
 
     protected $casts = [

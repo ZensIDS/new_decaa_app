@@ -17,7 +17,7 @@ class AdminRequest extends FormRequest
         return [
             'name' => 'required',
             'username' => 'required',
-            'outlet_id' => 'required_if:role,staff-outlet|required_if:role,admin-gudang',
+            'outlet_id' => 'required_if:role,staff-outlet|required_if:role,admin-gudang|required_if:role,kasir',
             // Allow-list: admin tidak boleh membuat akun superadmin.
             'role' => ['required', Rule::in($this->user()?->assignableRoles() ?? [])],
             'status' => 'required',

@@ -7,6 +7,7 @@ use App\Models\CashierSession;
 use App\Models\Kas;
 use App\Models\Outlet;
 use App\Support\OutletAccess;
+use App\Support\SaleDivision;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -60,6 +61,9 @@ class OutletController extends Controller
     {
         $request->merge(['outlet_id' => $outlet->id]);
         OutletAccess::id($request);
+        if ($request->user()->role !== 'kasir') {
+            return redirect()->route('penjualan.create', ['outlet_id' => $outlet->id]);
+        }
         $cashierSession = CashierSession::with([
             'drawerEntries' => fn ($query) => $query->latest('recorded_at'),
             'cashier', 'activeShifts',
@@ -77,11 +81,25 @@ class OutletController extends Controller
             ->first();
 
         return view('outlets.show', [
+            'divisions' => $request->user()->allowedDivisions($outlet->id),
+            'currentDivision' => SaleDivision::current($request->user(), $outlet->id),
             'outlet' => $outlet,
             'cashierSession' => $cashierSession,
             'cashierSummary' => $cashierSession?->summary(),
             'suggestedOpeningCash' => $lastClosedSession?->carry_over_cash ?? 1000000,
         ]);
+    }
+
+    public function selectDivision(Request $request, Outlet $outlet)
+    {
+        $request->merge(['outlet_id' => $outlet->id]);
+        OutletAccess::id($request);
+
+        $id = (int) $request->input('division_id');
+        abort_unless($request->user()->allowedDivisions($outlet->id)->contains('id', $id), 403, 'Divisi tidak diizinkan.');
+        session([SaleDivision::sessionKey($outlet->id) => $id]);
+
+        return redirect()->route('outlet.show', $outlet->id);
     }
 
     public function edit(Outlet $outlet)

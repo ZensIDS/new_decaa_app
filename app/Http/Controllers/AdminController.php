@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 class AdminController extends Controller
 {
     /** Role yang tampil di dropdown form (urutan tampil). Kasir tetap boleh lewat validasi. */
-    private const FORM_ROLES = ['superadmin', 'admin', 'admin-gudang', 'staff-outlet', 'owner'];
+    private const FORM_ROLES = ['superadmin', 'admin', 'admin-gudang', 'staff-outlet', 'kasir', 'owner'];
 
     public function index()
     {
@@ -85,7 +85,7 @@ class AdminController extends Controller
         $data = $this->validate($request, [
             'name' => 'required',
             'username' => 'required',
-            'outlet_id' => 'required_if:role,staff-outlet|required_if:role,admin-gudang',
+            'outlet_id' => 'required_if:role,staff-outlet|required_if:role,admin-gudang|required_if:role,kasir',
             // Allow-list role: admin tidak bisa menaikkan siapa pun (termasuk dirinya) ke superadmin.
             'role' => ['required', Rule::in($actor->assignableRoles())],
             'status' => 'required',

@@ -6,6 +6,13 @@ use App\Http\Requests\PenjualanRequest;
 use App\Models\Kas;
 use App\Models\Outlet;
 use App\Models\Penjualan;
+use App\Models\OutletPrice;
+use App\Models\OwnerStock;
+use App\Models\PaymentMethod;
+use App\Models\Product;
+use App\Models\User;
+use App\Services\LatestHpp;
+use App\Services\PriceCalculator;
 use App\Models\Stock;
 use App\Models\Voucher;
 use App\Services\CashierSaleService;
@@ -14,6 +21,7 @@ use App\Services\OutletLaporanService;
 use App\Services\SaleDeletionService;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
+use App\Support\SaleDivision;
 use Maatwebsite\Excel\Facades\Excel;
 use Carbon\Carbon;
 use Exception;
@@ -39,11 +47,24 @@ class PenjualanController extends Controller
         }
     }
 
+    /** Outlet harus sesuai, dan user ber-divisi hanya boleh mengakses nota divisinya. */
+    protected function authorizeSale(Penjualan $penjualan): void
+    {
+        $this->authorizeOutlet($penjualan->outlet_id);
+
+        $divisionIds = auth()->user()?->assignedDivisionIds();
+        abort_if(
+            $divisionIds !== null && ! in_array($penjualan->division_id, $divisionIds),
+            403,
+            'Anda tidak memiliki akses ke penjualan divisi lain.'
+        );
+    }
+
     public function getItems($penjualan_id)
     {
         $penjualan = Penjualan::find($penjualan_id);
         if ($penjualan) {
-            $this->authorizeOutlet($penjualan->outlet_id);
+            $this->authorizeSale($penjualan);
             $items = $penjualan->items;
 
             return response()->json($items);
@@ -184,7 +205,7 @@ class PenjualanController extends Controller
     /** Detail item satu nota (dibuka saat baris di-expand). */
     public function detail(Penjualan $penjualan)
     {
-        $this->authorizeOutlet($penjualan->outlet_id);
+        $this->authorizeSale($penjualan);
 
         $penjualan->load([
             // withTrashed: produk yang sudah di-soft-delete tetap tampil di riwayat penjualan
@@ -225,21 +246,107 @@ class PenjualanController extends Controller
         return Excel::download($export, $export->fileName());
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        // Hanya kasir yang terikat ke satu outlet. Admin/superadmin (pusat) tidak punya
-        // outlet sendiri, jadi tidak boleh di-redirect ke outlet kosong.
-        if (auth()->user()->role === 'kasir' && auth()->user()->outlet_id) {
-            return redirect()->route('outlet.show', auth()->user()->outlet_id);
+        $user = $request->user();
+
+        // Tampilan kasir (buka/tutup kasir) hanya untuk role kasir.
+        if ($user->role === 'kasir') {
+            abort_unless($user->outlet_id, 422, 'User belum memiliki outlet.');
+
+            return redirect()->route('outlet.show', $user->outlet_id);
+        }
+
+        $outlets = OutletAccess::outlets();
+        if (! $user->hasFullAccess() && $user->outlet_id) {
+            $outlets = $outlets->where('id', $user->outlet_id)->values();
         }
 
         return view('penjualan.create', [
-            'outlets' => Outlet::get(),
+            'outlets' => $outlets,
+            'divisions' => $outlets->mapWithKeys(fn ($o) => [
+                $o->id => $user->allowedDivisions($o->id)->map(fn ($d) => ['id' => $d->id, 'name' => $d->name])->values(),
+            ]),
+            'customers' => User::where('role', 'customer')->orderBy('name')->get(['id', 'name']),
+            'methods' => PaymentMethod::orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    /** Cari barang berstok di outlet untuk form penjualan biasa. */
+    public function products(Request $request, PriceCalculator $calculator, LatestHpp $latestHpp)
+    {
+        $outletId = $this->plainOutletId($request);
+        $term = trim((string) $request->input('q'));
+
+        $stocks = OwnerStock::where('owner_id', $outletId)->where('qty', '>', 0)
+            ->where(fn ($q) => $q->whereNull('expired_at')->orWhereDate('expired_at', '>=', today()))
+            ->selectRaw('product_id, SUM(qty) AS total')->groupBy('product_id')
+            ->pluck('total', 'product_id');
+
+        $products = Product::whereIn('id', $stocks->keys())
+            ->where(fn ($q) => $q->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%"))
+            ->orderBy('name')->limit(20)->get();
+        $rules = OutletPrice::where('outlet_id', $outletId)->currentlyActive()->get()->keyBy('product_id');
+        $hpp = $latestHpp->forProducts($outletId, $products->pluck('id'));
+
+        return response()->json($products->map(fn ($p) => [
+            'id' => $p->id,
+            'name' => $p->name,
+            'code' => $p->code,
+            'stock' => (int) $stocks[$p->id],
+            'price' => $calculator->calculateItem($hpp[$p->id] ?? 0.0, $rules->get($p->id), $p)['price'],
+        ])->values());
+    }
+
+    private function plainOutletId(Request $request): int
+    {
+        $user = $request->user();
+        $outletId = OutletAccess::id($request);
+        abort_if(! $user->hasFullAccess() && $user->outlet_id && (int) $user->outlet_id !== $outletId, 403);
+
+        return $outletId;
+    }
+
+    private function storePlain(Request $request, CashierSaleService $sales)
+    {
+        $data = $request->validate([
+            'division_id' => 'nullable|integer',
+            'customer_id' => 'nullable|exists:users,id',
+            'paid_amount' => 'nullable|numeric|min:0',
+            'due_date' => 'nullable|date',
+            'payment_method_id' => 'nullable|integer|exists:payment_methods,id',
+            'payment_reference' => 'nullable|string|max:255',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|integer|exists:products,id',
+            'items.*.qty' => 'required|integer|min:1',
+        ], ['items.required' => 'Tambahkan minimal satu barang.']);
+
+        $user = $request->user();
+        $data['outlet_id'] = $this->plainOutletId($request);
+        $data['paid_amount'] = $data['paid_amount'] ?? 0;
+
+        $allowed = $user->allowedDivisions($data['outlet_id']);
+        $division = $allowed->firstWhere('id', (int) ($data['division_id'] ?? 0));
+        if (! $division && SaleDivision::isRequired($user, $data['outlet_id'])) {
+            return back()->withInput()->with('toast_error', 'Pilih divisi penjualan terlebih dahulu.');
+        }
+        $data['division_id'] = $division?->id;
+
+        try {
+            $order = $sales->checkout($user, $data);
+        } catch (RuntimeException $e) {
+            return back()->withInput()->with('toast_error', $e->getMessage());
+        }
+
+        return redirect()->route('penjualan.show', $order->id)->with('toast_success', 'Penjualan tersimpan.');
     }
 
     public function store(Request $request, CashierSaleService $sales)
     {
+        if ($request->user()->role !== 'kasir') {
+            return $this->storePlain($request, $sales);
+        }
+
         // Total, subtotal, diskon, promo, dan kembalian dihitung server dari keranjang
         // (CashierSaleService), jadi tidak diterima dari client. customer_id boleh kosong
         // (pelanggan Umum).
@@ -260,6 +367,13 @@ class PenjualanController extends Controller
         // Kasir / staff outlet hanya boleh bertransaksi di outletnya sendiri.
         $data['outlet_id'] = OutletAccess::id($request);
 
+        // Divisi ditentukan server dari pilihan di kasir, bukan dari input client.
+        $division = SaleDivision::current($request->user(), $data['outlet_id']);
+        if (! $division && SaleDivision::isRequired($request->user(), $data['outlet_id'])) {
+            return response()->json(['message' => 'Pilih divisi penjualan terlebih dahulu.'], 422);
+        }
+        $data['division_id'] = $division?->id;
+
         try {
             $order = $sales->checkout($request->user(), $data);
         } catch (RuntimeException $e) {
@@ -277,7 +391,7 @@ class PenjualanController extends Controller
 
     public function show(Penjualan $penjualan)
     {
-        $this->authorizeOutlet($penjualan->outlet_id);
+        $this->authorizeSale($penjualan);
 
         // dd($penjualan->load(['kasir', 'customer', 'items.product'])->toArray());
         // $pdf = PDF::loadView('penjualan.penjualan_pdf', ['penjualan' => $penjualan]);
@@ -290,7 +404,7 @@ class PenjualanController extends Controller
 
     public function print(Penjualan $penjualan)
     {
-        $this->authorizeOutlet($penjualan->outlet_id);
+        $this->authorizeSale($penjualan);
 
         // paper=faktur -> faktur penjualan continuous form 9,5 x 11 inch (24,13 x 27,94 cm)
         $view = request('paper') === 'faktur' ? 'penjualan.print-faktur' : 'penjualan.print';
@@ -325,7 +439,7 @@ class PenjualanController extends Controller
     public function destroy(Penjualan $penjualan, SaleDeletionService $deletion)
     {
         abort_unless(auth()->user()?->canDeleteDirectly(), 403, 'Hapus penjualan hanya lewat persetujuan superadmin.');
-        $this->authorizeOutlet($penjualan->outlet_id);
+        $this->authorizeSale($penjualan);
 
         try {
             $deletion->delete($penjualan, auth()->user());

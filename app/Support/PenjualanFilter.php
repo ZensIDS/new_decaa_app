@@ -246,7 +246,14 @@ class PenjualanFilter
     /** Query Penjualan yang sudah difilter. */
     public function query(): Builder
     {
-        return $this->apply(Penjualan::query());
+        $query = $this->apply(Penjualan::query());
+
+        $divisionIds = auth()->user()?->assignedDivisionIds();
+        if ($divisionIds !== null) {
+            $query->whereIn('penjualans.division_id', $divisionIds);
+        }
+
+        return $query;
     }
 
     /**
