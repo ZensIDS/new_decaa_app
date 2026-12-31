@@ -12,7 +12,7 @@ class OutletAccess
         $user = $request->user();
         $requested = $request->input('outlet_id');
 
-        if ($user && in_array($user->role, ['staff-outlet', 'kasir'], true)) {
+        if ($user && \App\Support\PenjualanFilter::isOutletBound($user)) {
             abort_unless($user->outlet_id, 422, 'User belum memiliki outlet.');
             if ($requested && (int) $requested !== (int) $user->outlet_id) {
                 abort(403, 'User tidak memiliki akses ke outlet tersebut.');
@@ -39,7 +39,7 @@ class OutletAccess
     public static function outlets()
     {
         $user = auth()->user();
-        if ($user && in_array($user->role, ['staff-outlet', 'kasir'], true)) {
+        if ($user && \App\Support\PenjualanFilter::isOutletBound($user)) {
             return Outlet::whereKey($user->outlet_id)->get();
         }
 

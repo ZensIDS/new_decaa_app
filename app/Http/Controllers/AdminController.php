@@ -15,15 +15,15 @@ use Illuminate\Validation\ValidationException;
 class AdminController extends Controller
 {
     /** Role yang tampil di dropdown form (urutan tampil). Kasir tetap boleh lewat validasi. */
-    private const FORM_ROLES = ['superadmin', 'admin', 'admin-gudang', 'staff-outlet', 'kasir', 'owner'];
+    private const FORM_ROLES = ['superadmin', 'manager', 'staff-manager', 'supervisor', 'kasir'];
 
     public function index()
     {
         $actor = auth()->user();
 
         $users = User::whereNot('role', 'customer')
-            // Admin (pusat) tidak melihat/mengelola akun superadmin.
-            ->when(! $actor->isSuperadmin(), fn ($q) => $q->where('role', '!=', 'superadmin'))
+            // Selain superadmin hanya melihat akun di bawahnya.
+            ->when(! $actor->isSuperadmin(), fn ($q) => $q->whereIn('role', $actor->assignableRoles()))
             ->get();
 
         return view('admins.index', [
@@ -85,7 +85,7 @@ class AdminController extends Controller
         $data = $this->validate($request, [
             'name' => 'required',
             'username' => 'required',
-            'outlet_id' => 'required_if:role,staff-outlet|required_if:role,admin-gudang|required_if:role,kasir',
+            'outlet_id' => 'required_if:role,staff-manager,supervisor,kasir',
             // Allow-list role: admin tidak bisa menaikkan siapa pun (termasuk dirinya) ke superadmin.
             'role' => ['required', Rule::in($actor->assignableRoles())],
             'status' => 'required',
@@ -142,11 +142,18 @@ class AdminController extends Controller
                 ]);
             }
 
+            if ($target && in_array($data['role'], config('roles.single_division'), true)
+                && $target->divisions()->count() > 1) {
+                throw ValidationException::withMessages([
+                    'role' => 'Cashier hanya boleh 1 divisi. Minta superadmin mengubah divisinya dulu.',
+                ]);
+            }
+
             return null;
         }
 
         // Superadmin & admin selalu bebas memilih divisi.
-        if (in_array($data['role'], config('roles.full_access', ['superadmin', 'admin']), true)) {
+        if (in_array($data['role'], config('roles.all_divisions'), true)) {
             return [];
         }
 
@@ -156,6 +163,18 @@ class AdminController extends Controller
         if ($ids && Division::whereIn('id', $ids)->where('outlet_id', $outletId)->count() !== count($ids)) {
             throw ValidationException::withMessages([
                 'division_ids' => 'Divisi harus berasal dari outlet yang dipilih.',
+            ]);
+        }
+
+        if (! $ids && in_array($data['role'], config('roles.division_required'), true)) {
+            throw ValidationException::withMessages([
+                'division_ids' => 'Divisi wajib dipilih untuk role ini.',
+            ]);
+        }
+
+        if (count($ids) > 1 && in_array($data['role'], config('roles.single_division'), true)) {
+            throw ValidationException::withMessages([
+                'division_ids' => 'Cashier hanya boleh 1 divisi.',
             ]);
         }
 

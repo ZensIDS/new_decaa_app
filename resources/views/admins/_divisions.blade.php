@@ -15,8 +15,8 @@
         </div>
     @endforeach
     <p class="help-block">
-        Pilih outlet dulu. Jika ada yang dicentang, user hanya bisa mengakses divisi tersebut.
-        Jika kosong, user memilih divisi saat penjualan. Superadmin dan Admin selalu bebas.
+        Pilih outlet dulu. Cashier tepat 1 divisi. Staff Manager dan Supervisor minimal 1 divisi.
+        Superadmin dan Manager selalu bebas.
     </p>
     @error('division_ids')
         <div class="invalid-feedback text-danger">{{ $message }}</div>
@@ -35,10 +35,17 @@
                     var active = String($(this).data('outlet')) === outletId;
                     $(this).toggle(active).find('input').prop('disabled', !active);
                 });
-                $('#division-group').toggle(['superadmin', 'admin'].indexOf($role.val()) === -1);
+                $('#division-group').toggle(['superadmin', 'manager'].indexOf($role.val()) === -1);
             }
 
             $outlet.add($role).on('change', refreshDivisions);
+
+            // Cashier hanya 1 divisi: centang baru melepas centang lain.
+            $('#division-group').on('change', 'input[type="checkbox"]', function () {
+                if ($role.val() === 'kasir' && this.checked) {
+                    $('#division-group input[type="checkbox"]').not(this).prop('checked', false);
+                }
+            });
             refreshDivisions();
         });
     </script>

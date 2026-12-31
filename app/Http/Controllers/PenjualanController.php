@@ -33,33 +33,10 @@ use RuntimeException;
 
 class PenjualanController extends Controller
 {
-    /**
-     * staff-outlet / kasir hanya boleh mengakses penjualan outlet sendiri (K16).
-     * Dipaksa di server, bukan hanya disembunyikan di tampilan.
-     */
-    protected function authorizeOutlet($outletId): void
-    {
-        $user = auth()->user();
-        if (PenjualanFilter::isOutletBound($user)) {
-            abort_unless(
-                $user->outlet_id && (int) $outletId === (int) $user->outlet_id,
-                403,
-                'Anda tidak memiliki akses ke penjualan outlet lain.'
-            );
-        }
-    }
-
     /** Outlet harus sesuai, dan user ber-divisi hanya boleh mengakses nota divisinya. */
     protected function authorizeSale(Penjualan $penjualan): void
     {
-        $this->authorizeOutlet($penjualan->outlet_id);
-
-        $divisionIds = auth()->user()?->assignedDivisionIds();
-        abort_if(
-            $divisionIds !== null && ! in_array($penjualan->division_id, $divisionIds),
-            403,
-            'Anda tidak memiliki akses ke penjualan divisi lain.'
-        );
+        \App\Support\DivisionScope::authorizeSale($penjualan);
     }
 
     public function getItems($penjualan_id)
@@ -78,7 +55,7 @@ class PenjualanController extends Controller
     public function marketplace()
     {
         return view('penjualan.marketplace', [
-            'penjualan' => Penjualan::has('transaction')->whereNull('outlet_id')->orderBy('created_at', 'desc')->get(),
+            'penjualan' => \App\Support\MonthLock::restrictSales(\App\Support\DivisionScope::restrict(Penjualan::has('transaction')->whereNull('outlet_id')))->orderBy('created_at', 'desc')->get(),
         ]);
     }
 
@@ -93,7 +70,7 @@ class PenjualanController extends Controller
         return view('penjualan.index', [
             'filter'  => $filter,
             'options' => $filter->options($request->user()),
-            'presets' => PenjualanFilter::PRESETS,
+            'presets' => PenjualanFilter::presetsFor($request->user()),
             'bound'   => PenjualanFilter::isOutletBound($request->user()),
             'dateLocked' => $filter->dateLocked,
         ]);
@@ -260,7 +237,7 @@ class PenjualanController extends Controller
         }
 
         $outlets = OutletAccess::outlets();
-        if (! $user->hasFullAccess() && $user->outlet_id) {
+        if (! $user->seesAllDivisions() && $user->outlet_id) {
             $outlets = $outlets->where('id', $user->outlet_id)->values();
         }
 
@@ -307,7 +284,7 @@ class PenjualanController extends Controller
     {
         $user = $request->user();
         $outletId = OutletAccess::id($request);
-        abort_if(! $user->hasFullAccess() && $user->outlet_id && (int) $user->outlet_id !== $outletId, 403);
+        abort_if(! $user->seesAllDivisions() && $user->outlet_id && (int) $user->outlet_id !== $outletId, 403);
 
         return $outletId;
     }

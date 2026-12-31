@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CustomerRequest;
 use App\Models\Penjualan;
 use App\Models\User;
+use App\Support\DivisionScope;
+use App\Support\MonthLock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
@@ -15,7 +17,8 @@ class CustomerController extends Controller
 {
     public function getCustomer($penjualan_id)
     {
-        $penjualan = Penjualan::find($penjualan_id);
+        $penjualan = Penjualan::findOrFail($penjualan_id);
+        DivisionScope::authorizeSale($penjualan);
         $customer = $penjualan->customer;
 
         return response()->json($customer);
@@ -45,7 +48,7 @@ class CustomerController extends Controller
         // Jumlah transaksi & total rupiah per customer dalam satu query.
         // Nilai transaksi sama dengan yang dipakai di daftar penjualan:
         // grand_total, atau (total - discount) untuk data lama.
-        $stats = Penjualan::query()
+        $stats = MonthLock::restrictSales(DivisionScope::restrict(Penjualan::query()))
             ->whereNotNull('customer_id')
             ->selectRaw('customer_id, COUNT(*) as jumlah_transaksi, SUM(COALESCE(grand_total, total - COALESCE(discount, 0), 0)) as total_transaksi')
             ->groupBy('customer_id')
@@ -121,7 +124,7 @@ class CustomerController extends Controller
     {
         abort_unless($customer->role === 'customer', 404);
 
-        $penjualan = Penjualan::where('customer_id', $customer->id)
+        $penjualan = MonthLock::restrictSales(DivisionScope::restrict(Penjualan::where('customer_id', $customer->id)))
             ->with([
                 'outlet',
                 'kasir',

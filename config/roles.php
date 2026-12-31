@@ -4,62 +4,67 @@
 |--------------------------------------------------------------------------
 | Definisi Role (satu sumber kebenaran)
 |--------------------------------------------------------------------------
-| Role disimpan sebagai string di kolom users.role. File ini hanya
-| mengelompokkan role supaya pengecekan di Blade, route, dan controller
-| tidak lagi menulis daftar role satu per satu.
-|
-| Catatan: `admin` (Admin Pusat) BERBEDA dengan `admin-gudang`.
+| Role disimpan sebagai string di kolom users.role.
+| Urutan 'all' = tingkatan jabatan (paling atas dulu).
 */
 
 return [
 
-    // Semua role yang dikenal sistem.
-    'all' => [
-        'superadmin',
-        'admin',
-        'admin-gudang',
-        'owner',
-        'staff-outlet',
-        'kasir',
-        'customer',
-    ],
+    'all' => ['superadmin', 'manager', 'staff-manager', 'supervisor', 'kasir', 'customer'],
 
-    // Label tampilan (dropdown, badge, dll).
     'labels' => [
-        'superadmin'   => 'Superadmin',
-        'admin'        => 'Admin (Pusat)',
-        'admin-gudang' => 'Admin Gudang',
-        'owner'        => 'Owner',
-        'staff-outlet' => 'Staff Outlet',
-        'kasir'        => 'Kasir',
-        'customer'     => 'Customer',
+        'superadmin'    => 'Superadmin',
+        'manager'       => 'Manager',
+        'staff-manager' => 'Staff Manager',
+        'supervisor'    => 'Supervisor',
+        'kasir'         => 'Cashier',
+        'customer'      => 'Customer',
     ],
 
-    // Akses penuh ke seluruh menu/fitur (admin = superadmin, kecuali hal-hal di bawah).
-    'full_access' => ['superadmin', 'admin'],
+    // Akses seluruh menu (bukan berarti bebas divisi/outlet).
+    'full_access' => ['superadmin', 'manager', 'staff-manager', 'supervisor'],
 
-    // Boleh menghapus data langsung tanpa persetujuan.
+    // Tidak dibatasi divisi maupun outlet.
+    'all_divisions' => ['superadmin', 'manager'],
+
+    // Terikat ke satu outlet.
+    'outlet_bound' => ['staff-manager', 'supervisor', 'kasir'],
+
+    // Hanya melihat data bulan berjalan (piutang belum lunas tetap terlihat).
+    'month_locked' => ['supervisor'],
+
+    // Hanya melihat penjualan dan piutang: tidak bisa membuat transaksi atau menerima pembayaran.
+    'sales_view_only' => ['supervisor'],
+
+    'view_only_blocked_routes' => [
+        'penjualan.create', 'penjualan.store', 'penjualan.preview', 'penjualan.products',
+        'penjualan.nota', 'penjualan.payments.store',
+        'refundPenjualan.create', 'refundPenjualan.store', 'refundPenjualan.invoices',
+        'refundPenjualan.products', 'refundPenjualan.stocks',
+        'outlet.show', 'cart.*', 'wishlist-pos.*', 'wishlist.move-to-cart',
+        'cashier.open', 'cashier.change-shift', 'cashier.drawer-entry', 'cashier.close',
+    ],
+
+    // Boleh menghapus data langsung.
     'delete_direct' => ['superadmin'],
+
+    // Hapus harus menunggu persetujuan.
+    'delete_request' => ['manager', 'staff-manager', 'supervisor'],
 
     // Boleh menyetujui/menolak permintaan hapus.
     'delete_approver' => ['superadmin'],
 
-    // Role yang boleh dibuat/diubah/dihapus oleh `admin` lewat menu kelola user.
-    // `superadmin` sengaja tidak ada di sini (admin tidak boleh mengelola superadmin).
-    'manageable_by_admin' => [
-        'admin',
-        'admin-gudang',
-        'owner',
-        'staff-outlet',
-        'kasir',
-    ],
+    // Persetujuan PO dan pengaturan pajak.
+    'approve_po_tax' => ['superadmin', 'manager'],
 
-    // Role yang melihat dashboard penjualan (admin-gudang tetap dashboard gudang).
-    'sales_dashboard' => [
-        'superadmin',
-        'admin',
-        'owner',
-        'staff-outlet',
-        'kasir',
-    ],
+    // Nota Fiktif.
+    'nota_fiktif' => ['superadmin', 'manager'],
+
+    // Wajib diberi divisi; tanpa divisi tidak melihat data penjualan.
+    'division_required' => ['staff-manager', 'supervisor', 'kasir'],
+
+    // Hanya boleh tepat satu divisi.
+    'single_division' => ['kasir'],
+
+    'sales_dashboard' => ['superadmin', 'manager', 'staff-manager', 'supervisor', 'kasir'],
 ];

@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Nota Fiktif — HANYA superadmin.
+ * Nota Fiktif — superadmin & manager.
  * Hanya menulis ke tabel nota_fiktifs & nota_fiktif_items. Tidak menyentuh stok, penjualan,
  * kas, cashier session, maupun laporan apa pun.
  */
@@ -26,7 +26,7 @@ class NotaFiktifController extends Controller
     {
         // Lapis kedua selain middleware di routes/web.php.
         $this->middleware(function ($request, $next) {
-            abort_unless(auth()->check() && auth()->user()->isSuperadmin(), 403, 'Menu ini khusus superadmin.');
+            abort_unless(auth()->check() && auth()->user()->canUseNotaFiktif(), 403, 'Menu ini khusus superadmin dan manager.');
 
             return $next($request);
         });

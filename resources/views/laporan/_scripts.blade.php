@@ -11,7 +11,15 @@ $(function () {
         monthNames: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
     };
 
+    var MONTH_LOCKED = @json(\App\Support\MonthLock::applies());
+
     function presetRanges() {
+        if (MONTH_LOCKED) {
+            return {
+                'Hari Ini': [moment(), moment()],
+                'Bulan Ini': [moment().startOf('month'), moment()]
+            };
+        }
         return {
             'Hari Ini': [moment(), moment()],
             'Kemarin': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
@@ -79,6 +87,8 @@ $(function () {
             startDate: start,
             endDate: end,
             ranges: presetRanges(),
+            minDate: MONTH_LOCKED ? moment().startOf('month') : false,
+            maxDate: MONTH_LOCKED ? moment() : false,
             autoUpdateInput: false,
             parentEl: '#' + $modal.attr('id') + ' .modal-body',
             opens: 'center',

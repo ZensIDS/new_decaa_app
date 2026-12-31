@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Penjualan;
 use App\Services\DeletionRequestService;
+use App\Support\DivisionScope;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -43,6 +45,13 @@ class DeletionGuard
         // Middleware ini bisa jalan sebelum SubstituteBindings; pastikan model sudah ter-resolve.
         app('router')->substituteBindings($route);
         app('router')->substituteImplicitBindings($route);
+
+        // Permintaan hapus pun tidak boleh untuk nota di luar divisi.
+        foreach ($route->parameters() as $param) {
+            if ($param instanceof Penjualan) {
+                DivisionScope::authorizeSale($param);
+            }
+        }
 
         $reason = trim((string) $request->input('deletion_reason', ''));
         if (config('deletion.require_reason') && $reason === '') {

@@ -65,7 +65,7 @@ Route::middleware(['auth', 'role:customer'])->group(function () {
     Route::get('/akun/saldo/mutasi', [CustomerAccountController::class, 'mutasi'])->name('customer.saldo.mutasi');
 });
 
-Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'])->group(function () {
+Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/sales-data', [DashboardController::class, 'salesData'])->name('dashboard.sales-data');
     Route::get('/setting', [DashboardController::class, 'setting'])->name('setting');
@@ -127,7 +127,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
         ->name('product.minimum-adjustment.store');
     Route::resource('/product', ProductController::class);
 
-    Route::resource('/stock', StockController::class)->middleware('role:superadmin|admin|admin-gudang|owner');
+    Route::resource('/stock', StockController::class)->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::resource('/outlet-prices', App\Http\Controllers\OutletPriceController::class)->except(['show']);
     Route::get('/outlet-prices/products/search', [App\Http\Controllers\OutletPriceController::class, 'searchProducts'])->name('outlet-prices.products.search');
     Route::get('/outlet-prices/preview-hpp', [App\Http\Controllers\OutletPriceController::class, 'previewHpp'])->name('outlet-prices.preview-hpp');
@@ -263,22 +263,22 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::get('owner-stocks', [App\Http\Controllers\OwnerStockController::class, 'index'])->name('owner-stocks.index');
     Route::get('owner-stocks/data', [App\Http\Controllers\OwnerStockController::class, 'getIndexData'])->name('owner-stocks.index.data');
     Route::get('owner-stocks/history', [App\Http\Controllers\OwnerStockController::class, 'history'])->name('owner-stocks.history');
-    Route::get('stocks/data', [StockController::class, 'getIndexData'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stocks.index.data');
+    Route::get('stocks/data', [StockController::class, 'getIndexData'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stocks.index.data');
     Route::get('owner-stocks/{owner}', [App\Http\Controllers\OwnerStockController::class, 'show'])->name('owner-stocks.show');
 
     Route::get('/product/{product}/price-history', [App\Http\Controllers\ProductController::class, 'priceHistory'])->name('product.price-history');
-    Route::get('/stock/{stock}/history', [App\Http\Controllers\StockController::class, 'history'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stock.history');
+    Route::get('/stock/{stock}/history', [App\Http\Controllers\StockController::class, 'history'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.history');
 
     // Stock Kartu
-    Route::get('/stock-kartu', [App\Http\Controllers\StockController::class, 'kartu'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stock.kartu');
-    Route::get('/stocks/search', [StockController::class, 'searchStock'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stocks.search');
-    Route::get('/stock/kartu/data', [App\Http\Controllers\StockController::class, 'getKartuData'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stock.kartu.data');
+    Route::get('/stock-kartu', [App\Http\Controllers\StockController::class, 'kartu'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.kartu');
+    Route::get('/stocks/search', [StockController::class, 'searchStock'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stocks.search');
+    Route::get('/stock/kartu/data', [App\Http\Controllers\StockController::class, 'getKartuData'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.kartu.data');
 
     // Stock Opname
-    Route::get('/stock-opname', [App\Http\Controllers\StockController::class, 'opname'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stock.opname');
-    Route::get('/stock-opname/data', [App\Http\Controllers\StockController::class, 'getOpnameData'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stock.opname.data');
-    Route::post('/stock-opname/save', [App\Http\Controllers\StockController::class, 'saveOpname'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stock.opname.save');
-    Route::get('/stock-opname/export-template', [App\Http\Controllers\StockController::class, 'exportOpnameTemplate'])->middleware('role:superadmin|admin|admin-gudang|owner')->name('stock.opname.export-template');
+    Route::get('/stock-opname', [App\Http\Controllers\StockController::class, 'opname'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.opname');
+    Route::get('/stock-opname/data', [App\Http\Controllers\StockController::class, 'getOpnameData'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.opname.data');
+    Route::post('/stock-opname/save', [App\Http\Controllers\StockController::class, 'saveOpname'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.opname.save');
+    Route::get('/stock-opname/export-template', [App\Http\Controllers\StockController::class, 'exportOpnameTemplate'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.opname.export-template');
 
     // Supplier
     Route::get('suppliers/export', [SupplierController::class, 'export'])->name('supplier.export');
@@ -349,15 +349,15 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
 // Customer & daftar payment method dipakai langsung oleh halaman kasir (POS),
 // jadi harus bisa diakses role operasional. Menu sidebar-nya tetap hanya
 // tampil untuk superadmin (lihat layouts/sidebar.blade.php).
-Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'])->group(function () {
+Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->group(function () {
     Route::resource('/customer', CustomerController::class);
     Route::get('/payment', [PaymentMethodController::class, 'index'])->name('payment.index');
 });
 
 // Tahap 4B.4 — daftar hapus yang menunggu persetujuan (dipakai skrip tombol Hapus; admin & superadmin).
-Route::middleware(['auth', 'role:superadmin|admin'])->get('deletion-requests/pending-actions', [\App\Http\Controllers\DeletionRequestController::class, 'pendingActions'])->name('deletion-requests.pending-actions');
+Route::middleware(['auth', 'role:superadmin|manager|staff-manager|supervisor'])->get('deletion-requests/pending-actions', [\App\Http\Controllers\DeletionRequestController::class, 'pendingActions'])->name('deletion-requests.pending-actions');
 
-Route::middleware(['auth', 'role:superadmin|admin'])->get('deletion-requests/mine', [\App\Http\Controllers\DeletionRequestController::class, 'mine'])->name('deletion-requests.mine');
+Route::middleware(['auth', 'role:superadmin|manager|staff-manager|supervisor'])->get('deletion-requests/mine', [\App\Http\Controllers\DeletionRequestController::class, 'mine'])->name('deletion-requests.mine');
 
 // Permintaan Hapus (Tahap 4B): HANYA superadmin yang boleh melihat & memutuskan (K3).
 Route::middleware(['auth', 'role:superadmin'])->prefix('deletion-requests')->name('deletion-requests.')->group(function () {
@@ -367,18 +367,18 @@ Route::middleware(['auth', 'role:superadmin'])->prefix('deletion-requests')->nam
     Route::post('{deletionRequest}/reject', [\App\Http\Controllers\DeletionRequestController::class, 'reject'])->name('reject');
 });
 
-Route::middleware(['role:superadmin|admin'])->group(function () {
+Route::middleware(['role:superadmin|manager|staff-manager|supervisor'])->group(function () {
     Route::resource('/admin', AdminController::class);
 
     // Divisi per outlet (dikelola dari halaman edit outlet).
-    Route::post('/outlet/{outlet}/divisions', [\App\Http\Controllers\DivisionController::class, 'store'])->name('division.store');
-    Route::put('/divisions/{division}', [\App\Http\Controllers\DivisionController::class, 'update'])->name('division.update');
-    Route::delete('/divisions/{division}', [\App\Http\Controllers\DivisionController::class, 'destroy'])->name('division.destroy');
+    Route::post('/outlet/{outlet}/divisions', [\App\Http\Controllers\DivisionController::class, 'store'])->middleware('role:superadmin|manager')->name('division.store');
+    Route::put('/divisions/{division}', [\App\Http\Controllers\DivisionController::class, 'update'])->middleware('role:superadmin|manager')->name('division.update');
+    Route::delete('/divisions/{division}', [\App\Http\Controllers\DivisionController::class, 'destroy'])->middleware('role:superadmin|manager')->name('division.destroy');
     Route::resource('/payment', PaymentMethodController::class)->except(['index']);
 });
 
-// Nota Fiktif: HANYA superadmin. Tidak menyentuh stok/penjualan/kas/laporan.
-Route::middleware(['auth', 'role:superadmin'])->prefix('nota-fiktif')->name('nota-fiktif.')->group(function () {
+// Nota Fiktif: superadmin & manager. Tidak menyentuh stok/penjualan/kas/laporan.
+Route::middleware(['auth', 'role:superadmin|manager'])->prefix('nota-fiktif')->name('nota-fiktif.')->group(function () {
     Route::get('/', [NotaFiktifController::class, 'index'])->name('index');
     Route::get('/produk', [NotaFiktifController::class, 'products'])->name('products');
     Route::get('/buat', [NotaFiktifController::class, 'create'])->name('create');
@@ -407,7 +407,7 @@ require __DIR__ . '/auth.php';
 
 //* Artisan Commands
 // Hanya superadmin yang sudah login. Sebelumnya terbuka tanpa login (tidak aman di produksi).
-Route::middleware(['auth', 'role:superadmin|admin'])->group(function () {
+Route::middleware(['auth', 'role:superadmin|manager|staff-manager|supervisor'])->group(function () {
     Route::get('/optimize-clear', function () {
         Artisan::call('optimize:clear');
 

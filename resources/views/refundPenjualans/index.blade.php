@@ -10,9 +10,11 @@
     <section class="content">
         <div class="box">
             <div class="box-header with-border">
+                @if (auth()->user()->canTransactSales())
                 <a href="{{ route('refundPenjualan.create') }}" class="btn btn-primary">
                     <i class="fa fa-plus"></i> Proses Ganti Barang
                 </a>
+                @endif
                 <a href="{{ route('penjualan.index') }}" class="btn btn-default">Daftar Penjualan</a>
             </div>
             <div class="box-body table-responsive">

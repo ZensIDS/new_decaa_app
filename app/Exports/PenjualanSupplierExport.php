@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Penjualan;
+use App\Support\DivisionScope;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Illuminate\Contracts\View\View;
@@ -20,6 +21,8 @@ class PenjualanSupplierExport implements FromView
 
     protected $outlet_id;
 
+    protected $divisionIds;
+
     public function __construct($request)
     {
         $tanggal = isset($request->tanggal) ? explode(' - ', $request->tanggal) : null;
@@ -27,6 +30,7 @@ class PenjualanSupplierExport implements FromView
         $this->endDate = $tanggal[1] ?? null;
         $this->supplier_id = $request->supplier_id;
         $this->hari = $request->hari;
+        $this->divisionIds = DivisionScope::ids($request);
 
         // Role terkunci (kasir): paksa hari ini; role terikat outlet: paksa outlet sendiri.
         $user = $request->user();
@@ -48,12 +52,16 @@ class PenjualanSupplierExport implements FromView
             return $query->whereDate('created_at', $hari);
         })
             ->when($this->startDate && $this->endDate, function ($query) {
-                return $query->whereBetween('created_at', [$this->startDate, $this->endDate]);
+                return $query->whereDate('created_at', '>=', $this->startDate)
+                    ->whereDate('created_at', '<=', $this->endDate);
             })
             ->when($this->supplier_id, function ($query) {
                 return $query->whereHas('items.product', function ($query) {
                     return $query->where('supplier_id', $this->supplier_id);
                 });
+            })
+            ->when($this->divisionIds !== null, function ($query) {
+                return $query->whereIn('division_id', $this->divisionIds);
             })
             ->get();
 

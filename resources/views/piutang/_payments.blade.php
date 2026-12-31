@@ -25,7 +25,7 @@
                 </tbody>
             </table>
 
-            @if ($remaining > 0 && auth()->user()->role !== 'kasir')
+            @if ($remaining > 0 && auth()->user()->role !== 'kasir' && auth()->user()->canTransactSales())
                 <form action="{{ route('penjualan.payments.store', $penjualan->id) }}" method="POST" class="row"
                       onsubmit="this.querySelector('button').disabled = true">
                     @csrf

@@ -84,8 +84,13 @@ class User extends Authenticatable
      */
     public function isDivisionRestricted(): bool
     {
-        return ! $this->hasFullAccess()
-            && \Illuminate\Support\Facades\DB::table('division_user')->where('user_id', $this->id)->exists();
+        if ($this->seesAllDivisions()) {
+            return false;
+        }
+
+        // Role wajib divisi selalu dibatasi: tanpa divisi = tidak melihat apa pun.
+        return $this->hasRole(config('roles.division_required'))
+            || \Illuminate\Support\Facades\DB::table('division_user')->where('user_id', $this->id)->exists();
     }
 
     /** ID divisi yang membatasi data penjualan user ini. null = tidak dibatasi. */
@@ -103,7 +108,7 @@ class User extends Authenticatable
     public function allowedDivisions(?int $outletId = null)
     {
         // Role yang terikat outlet tidak boleh melihat divisi outlet lain.
-        if (! $this->hasFullAccess() && $this->outlet_id) {
+        if (! $this->seesAllDivisions() && $this->outlet_id) {
             abort_if($outletId && $outletId !== (int) $this->outlet_id, 403, 'Anda tidak memiliki akses ke outlet tersebut.');
             $outletId = (int) $this->outlet_id;
         }
@@ -159,16 +164,31 @@ class User extends Authenticatable
         return $this->role === 'superadmin';
     }
 
-    /** Admin Pusat (berbeda dengan `admin-gudang`). */
-    public function isAdmin(): bool
+    public function seesAllDivisions(): bool
     {
-        return $this->role === 'admin';
+        return $this->hasRole(config('roles.all_divisions'));
     }
 
-    /** Akses penuh: superadmin dan admin. */
+    /** Akses seluruh menu. Batas divisi/outlet dicek terpisah. */
     public function hasFullAccess(): bool
     {
-        return $this->hasRole(config('roles.full_access', ['superadmin', 'admin']));
+        return $this->hasRole(config('roles.full_access'));
+    }
+
+    /** false = hanya melihat penjualan & piutang. */
+    public function canTransactSales(): bool
+    {
+        return ! $this->hasRole(config('roles.sales_view_only', []));
+    }
+
+    public function canApprovePoAndTax(): bool
+    {
+        return $this->hasRole(config('roles.approve_po_tax'));
+    }
+
+    public function canUseNotaFiktif(): bool
+    {
+        return $this->hasRole(config('roles.nota_fiktif'));
     }
 
     /** Boleh hapus langsung tanpa persetujuan. */
@@ -183,10 +203,10 @@ class User extends Authenticatable
         return $this->hasRole(config('roles.delete_approver', ['superadmin']));
     }
 
-    /** Admin yang hapusnya harus menunggu persetujuan superadmin. */
+    /** Role yang hapusnya harus menunggu persetujuan superadmin. */
     public function mustRequestDeletion(): bool
     {
-        return $this->isAdmin();
+        return $this->hasRole(config('roles.delete_request'));
     }
 
     /**
@@ -199,29 +219,24 @@ class User extends Authenticatable
         return $this->hasFullAccess() || $this->hasRole(...$roles);
     }
 
-    /** Daftar role yang boleh DIBERIKAN user ini lewat menu kelola user. */
+    /** Superadmin: semua role staf. Lainnya: hanya role di bawahnya. Kasir: tidak ada. */
     public function assignableRoles(): array
     {
+        $roles = array_values(array_diff(config('roles.all', []), ['customer']));
+
         if ($this->isSuperadmin()) {
-            return array_values(array_diff(config('roles.all', []), ['customer']));
+            return $roles;
         }
 
-        if ($this->isAdmin()) {
-            return config('roles.manageable_by_admin', []);
-        }
+        $rank = array_search($this->role, $roles, true);
 
-        return [];
+        return $rank === false ? [] : array_slice($roles, $rank + 1);
     }
 
     /** Boleh membuat/mengubah/menghapus akun $target lewat menu kelola user. */
     public function canManageUser(self $target): bool
     {
-        if ($this->isSuperadmin()) {
-            return true;
-        }
-
-        // Admin tidak boleh menyentuh akun superadmin (cegah naik jabatan).
-        return $this->isAdmin() && in_array($target->role, config('roles.manageable_by_admin', []), true);
+        return $this->isSuperadmin() || in_array($target->role, $this->assignableRoles(), true);
     }
 
     public function roleLabel(): string

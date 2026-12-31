@@ -16,6 +16,7 @@ use App\Models\Stock;
 use App\Models\Supplier;
 use App\Services\DashboardSalesService;
 use App\Support\DivisionScope;
+use App\Support\MonthLock;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Carbon\Carbon;
@@ -39,9 +40,10 @@ class DashboardController extends Controller
             'showGudang'   => $showGudang,
             // admin-gudang: blok gudang tampil langsung; role lain: ringkas (dibuka manual)
             'gudangOpen'   => $user->role === 'admin-gudang',
-            'outletBound'  => in_array($user->role, ['staff-outlet', 'kasir'], true),
+            'outletBound'  => PenjualanFilter::isOutletBound($user),
             // kasir: periode dashboard dikunci hari ini (dipaksa juga di salesData()).
             'dateLocked'   => PenjualanFilter::isDateLocked($user),
+            'monthLocked'  => MonthLock::applies($user),
             'outlets'      => $showSales ? OutletAccess::outlets() : collect(),
             'divisions'    => $showSales ? DivisionScope::options() : collect(),
         ];
@@ -243,7 +245,7 @@ class DashboardController extends Controller
         );
 
         // Outlet dipaksa di server untuk role terikat outlet (K23), bukan hanya disembunyikan di UI.
-        if (in_array($user->role, ['staff-outlet', 'kasir'], true)) {
+        if (PenjualanFilter::isOutletBound($user)) {
             $outletId = OutletAccess::id($request);
         } elseif ($request->filled('outlet_id')) {
             $outletId = (int) $request->input('outlet_id');
@@ -253,7 +255,7 @@ class DashboardController extends Controller
         }
 
         return response()->json(
-            $service->payload($start->copy()->startOfDay(), $end->copy()->endOfDay(), $outletId, $request->boolean('refresh'), ! $dateLocked, DivisionScope::ids($request))
+            $service->payload($start->copy()->startOfDay(), $end->copy()->endOfDay(), $outletId, $request->boolean('refresh'), ! $dateLocked, DivisionScope::ids($request), MonthLock::applies($user) ? MonthLock::start() : null)
         );
     }
 

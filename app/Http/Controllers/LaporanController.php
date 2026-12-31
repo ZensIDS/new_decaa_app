@@ -67,7 +67,7 @@ class LaporanController extends Controller
     {
         return view('laporan.index', [
             'groups' => LaporanCatalog::groups('gudang'),
-            'cashiers' => User::where('role', 'staff-outlet')
+            'cashiers' => User::whereIn('role', config('roles.sales_dashboard'))
                 ->when(PenjualanFilter::isOwnAccountOnly(auth()->user()), fn ($q) => $q->whereKey(auth()->id()))
                 ->get(),
             'outlets' => Outlet::get(),
@@ -79,7 +79,7 @@ class LaporanController extends Controller
     {
         return view('laporan.outlet', [
             'groups' => LaporanCatalog::groups('outlet'),
-            'cashiers' => User::whereIn('role', ['staff-outlet', 'kasir'])
+            'cashiers' => User::whereIn('role', config('roles.sales_dashboard'))
                 ->when(PenjualanFilter::isOwnAccountOnly(auth()->user()), fn ($q) => $q->whereKey(auth()->id()))
                 ->orderBy('name')
                 ->get(),
@@ -193,7 +193,7 @@ class LaporanController extends Controller
             if ($lokasiFilter) {
                 $fallback->whereHas('product', $lokasiFilter);
             }
-            $adjustments = $fallback->get();
+            $adjustments = \App\Support\MonthLock::restrict($fallback, 'adjustment_date')->get();
         }
 
         return Excel::download(new StockOpnameExport($adjustments, $mulai, $settings), 'Stock_Opname-' . $mulai . '.xlsx');
@@ -246,7 +246,7 @@ class LaporanController extends Controller
     public function exportLabaRugi(Request $request)
     {
         // Laba rugi mencakup seluruh usaha: tidak untuk role outlet atau user yang dibatasi divisi.
-        abort_unless(in_array($request->user()->role, ['superadmin', 'admin', 'owner'], true), 403);
+        abort_unless($request->user()->hasFullAccess(), 403);
         abort_if($request->user()->assignedDivisionIds() !== null, 403);
 
         return Excel::download(new LabaRugiExport, 'laporan-laba-rugi.xlsx');

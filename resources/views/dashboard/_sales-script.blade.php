@@ -4,6 +4,7 @@ $(function () {
     var URL_DATA = @json(route('dashboard.sales-data'));
     // Kasir: periode dikunci hari ini; tanpa pembanding kemarin dan tanpa grafik tren (server juga memaksa).
     var LOCKED = @json((bool) ($dateLocked ?? false));
+    var MONTH_LOCKED = @json((bool) ($monthLocked ?? false));
     var charts = {};
     var FMT_VIEW = 'DD/MM/YYYY', FMT_API = 'YYYY-MM-DD';
     var COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#f97316', '#3b82f6', '#64748b'];
@@ -39,7 +40,11 @@ $(function () {
     var $range = $('#dsRange');
     if (!LOCKED) $range.daterangepicker({
         startDate: start, endDate: end, maxDate: moment(), opens: 'left',
-        ranges: {
+        minDate: MONTH_LOCKED ? moment().startOf('month') : false,
+        ranges: MONTH_LOCKED ? {
+            'Hari Ini': [moment(), moment()],
+            'Bulan Ini': [moment().startOf('month'), moment()]
+        } : {
             'Hari Ini': [moment(), moment()],
             'Kemarin': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
             '7 Hari Terakhir': [moment().subtract(6, 'days'), moment()],
@@ -108,15 +113,15 @@ $(function () {
         if (LOCKED) {
             $('#cTodayDelta').text('Hari ini');
         } else {
-            $('#cTodayDelta').html(delta(c.hari_ini.delta, 'vs kemarin (' + rp(c.hari_ini.kemarin) + ')'));
+            $('#cTodayDelta').html(c.hari_ini.kemarin === null ? 'Hari ini' : delta(c.hari_ini.delta, 'vs kemarin (' + rp(c.hari_ini.kemarin) + ')'));
         }
         $('#cTodayTrx').text(num(c.hari_ini.transaksi));
 
         if (!LOCKED) {
             $('#cPeriodOmzet').text(rp(c.periode.omzet));
-            $('#cPeriodDelta').html(delta(c.periode.delta, 'vs periode sebelumnya'));
+            $('#cPeriodDelta').html(c.periode.sebelumnya === null ? 'Bulan berjalan' : delta(c.periode.delta, 'vs periode sebelumnya'));
             $('#cPeriodTrx').text(num(c.periode.transaksi));
-            $('#cPeriodTrxDelta').html(delta(c.periode.delta_trx, 'vs periode sebelumnya'));
+            $('#cPeriodTrxDelta').html(c.periode.sebelumnya === null ? 'Bulan berjalan' : delta(c.periode.delta_trx, 'vs periode sebelumnya'));
         }
         $('#cAvg').text(rp(c.periode.rata_rata));
         $('#cPotongan').text(rp(c.periode.potongan));

@@ -97,7 +97,7 @@
                     </form>
                 </div><!-- /.box -->
 
-                @if (auth()->user()->hasFullAccess())
+                @if (auth()->user()->seesAllDivisions())
                     @include('outlets._divisions')
                 @endif
             </div>

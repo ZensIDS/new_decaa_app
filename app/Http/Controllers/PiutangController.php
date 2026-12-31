@@ -95,6 +95,10 @@ class PiutangController extends Controller
             return back()->withInput()->with('toast_error', $e->getMessage());
         }
 
+        if (! \App\Support\MonthLock::allowsSale($penjualan->refresh())) {
+            return redirect()->route('piutang.index')->with('toast_success', 'Pembayaran disimpan. Nota sudah lunas.');
+        }
+
         return back()->with('toast_success', 'Pembayaran disimpan.');
     }
 

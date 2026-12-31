@@ -13,6 +13,7 @@ use App\Models\RefundPenjualan;
 use App\Models\RefundPenjualanItem;
 use App\Services\OutletStockService;
 use App\Services\PriceCalculator;
+use App\Support\MonthLock;
 use App\Support\OutletAccess;
 use App\Support\ReturnValue;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class RefundPenjualanController extends Controller
             });
         }
 
-        return view('refundPenjualans.index', ['refundPenjualans' => $query->get()]);
+        return view('refundPenjualans.index', ['refundPenjualans' => MonthLock::restrict($query)->get()]);
     }
 
     public function create(Request $request)
@@ -67,7 +68,7 @@ class RefundPenjualanController extends Controller
         $search = trim((string) $request->input('search', ''));
 
         $divisionIds = $request->user()->assignedDivisionIds();
-        $sales = Penjualan::with(['items.product', 'items.ownerStock'])
+        $sales = MonthLock::restrictSales(Penjualan::with(['items.product', 'items.ownerStock']))
             ->where('outlet_id', $outletId)
             ->when($divisionIds !== null, fn ($query) => $query->whereIn('division_id', $divisionIds))
             ->where(function ($query) {
@@ -262,7 +263,7 @@ class RefundPenjualanController extends Controller
                 $sale = null;
                 if (! empty($data['penjualan_id'])) {
                     $divisionIds = $request->user()->assignedDivisionIds();
-                    $sale = Penjualan::query()
+                    $sale = MonthLock::restrictSales(Penjualan::query())
                         ->whereKey($data['penjualan_id'])
                         ->where('outlet_id', $outletId)
                         ->when($divisionIds !== null, fn ($query) => $query->whereIn('division_id', $divisionIds))
@@ -566,6 +567,8 @@ class RefundPenjualanController extends Controller
         if ($outletId && (int) $outletId !== (int) $refundPenjualan->outlet_id) {
             abort(403);
         }
+
+        abort_if(MonthLock::applies() && $refundPenjualan->created_at < MonthLock::start(), 403, 'Retur di luar bulan berjalan.');
 
         $user = request()->user();
         $divisionIds = $user->assignedDivisionIds();

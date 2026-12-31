@@ -22,11 +22,13 @@
         height: 38px; border-radius: 10px; border: 1px solid #e5e7eb; box-shadow: none; font-size: 13.5px; color: #374151;
     }
     .dash-modern .ds-toolbar .form-control:focus { border-color: var(--dm-accent); box-shadow: 0 0 0 3px rgba(99, 102, 241, .15); }
-    .dash-modern #dsRange { min-width: 210px; cursor: pointer; background: #fff; }
+    .dash-modern #dsRange { width: auto; min-width: 210px; cursor: pointer; background: #fff; }
     .dash-modern .ds-toolbar .btn { height: 38px; }
     .dash-modern .ds-toolbar .label { padding: .55em .9em; }
 
     /* ---------- Kartu ringkasan ---------- */
+    .dash-modern .ds-cards { display: flex; flex-wrap: wrap; }
+    .dash-modern .ds-cards > div > .ds-card { height: calc(100% - 20px); }
     .dash-modern .ds-card {
         position: relative; margin-bottom: 20px; padding: 18px 20px 16px; min-height: 124px;
         background: #fff; border: 1px solid var(--dm-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
@@ -105,7 +107,7 @@
 
 <div id="dsBody">
     {{-- Baris A: kartu --}}
-    <div class="row">
+    <div class="row ds-cards">
         <div class="{{ $cardCol }}">
             <div class="ds-card">
                 <div class="ds-top">

@@ -10,7 +10,7 @@
         </div>
     </div>
     <div class="box-body">
-        @if (auth()->user()->role !== 'kasir')
+        @if (auth()->user()->role !== 'kasir' && auth()->user()->canTransactSales())
             <form action="{{ route('penjualan.nota', $penjualan->id) }}" method="POST" class="row"
                   onsubmit="return confirm('Ganti jenis nota? Bila bukan antar struk 58/80, nomor lama DIBATALKAN.')">
                 @csrf

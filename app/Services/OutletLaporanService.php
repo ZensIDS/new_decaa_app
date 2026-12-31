@@ -16,6 +16,7 @@ use App\Models\Promotion;
 use App\Models\RefundPenjualan;
 use App\Models\Stock;
 use App\Support\DivisionScope;
+use App\Support\MonthLock;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Carbon\Carbon;
@@ -240,6 +241,9 @@ class OutletLaporanService
         if ($selectedPromotion) {
             $start = $selectedPromotion->start_at?->copy()->startOfDay() ?? $start;
             $end = $selectedPromotion->end_at?->copy()->endOfDay() ?? $end;
+            if (MonthLock::applies($request->user())) {
+                $start = $start->max(MonthLock::start());
+            }
         }
 
         $sales = $this->saleQuery($start, $end, $outletId)

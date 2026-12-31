@@ -47,7 +47,7 @@ class ProductController extends Controller
     {
         // Kasir/staff-outlet selalu discope ke outlet miliknya sendiri, terlepas dari
         // outlet_id yang dikirim dari klien.
-        if (in_array($request->user()?->role, ['staff-outlet', 'kasir'], true)) {
+        if (\App\Support\PenjualanFilter::isOutletBound($request->user())) {
             $request->merge(['outlet_id' => OutletAccess::id($request)]);
         }
         $outletId = $request->input('outlet_id');

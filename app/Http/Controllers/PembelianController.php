@@ -213,7 +213,7 @@ class PembelianController extends Controller
             // ==== Kolom Aksi ====
             $aksiHtml = '';
 
-            if ($authUser->canAccess('owner') && $value->owner_approval_status === 'pending') {
+            if ($authUser->canApprovePoAndTax() && $value->owner_approval_status === 'pending') {
                 $aksiHtml .= '<form action="' . route('pembelian.owner-approve', $value->id) . '" method="post" style="display:inline">'
                     . csrf_field()
                     . '<button class="btn btn-xs btn-success" title="ACC Owner"><i class="fa fa-check"></i> ACC</button></form> ';
@@ -1657,7 +1657,7 @@ class PembelianController extends Controller
 
     public function approveOwner(Request $request, Pembelian $pembelian)
     {
-        if (! auth()->user()->canAccess('owner')) {
+        if (! auth()->user()->canApprovePoAndTax()) {
             abort(403);
         }
 
@@ -1677,7 +1677,7 @@ class PembelianController extends Controller
 
     public function rejectOwner(Request $request, Pembelian $pembelian)
     {
-        if (! auth()->user()->canAccess('owner')) {
+        if (! auth()->user()->canApprovePoAndTax()) {
             abort(403);
         }
 

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Division;
+use App\Models\Penjualan;
 use Illuminate\Http\Request;
 
 /**
@@ -41,6 +42,33 @@ class DivisionScope
         $allowed = $request->user()?->assignedDivisionIds();
 
         return $allowed === null ? null : array_map('intval', $allowed);
+    }
+
+    /** Batasi query nota ke divisi milik user login. */
+    public static function restrict($query, string $column = 'division_id')
+    {
+        $allowed = auth()->user()?->assignedDivisionIds();
+
+        return $allowed === null ? $query : $query->whereIn($column, $allowed);
+    }
+
+    /** 403 bila nota di luar outlet, divisi, atau periode user login. */
+    public static function authorizeSale(Penjualan $sale): void
+    {
+        $user = auth()->user();
+        abort_if(
+            PenjualanFilter::isOutletBound($user) && (int) $sale->outlet_id !== (int) $user->outlet_id,
+            403,
+            'Anda tidak memiliki akses ke outlet tersebut.'
+        );
+
+        $allowed = $user?->assignedDivisionIds();
+        abort_if(
+            $allowed !== null && ! in_array($sale->division_id, $allowed),
+            403,
+            'Anda tidak memiliki akses ke penjualan divisi lain.'
+        );
+        abort_unless(MonthLock::allowsSale($sale), 403, 'Nota di luar bulan berjalan.');
     }
 
     /** Pilihan dropdown. Divisi nonaktif/terhapus tetap ada supaya riwayatnya bisa disaring. */

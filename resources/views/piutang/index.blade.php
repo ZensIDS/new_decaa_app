@@ -69,7 +69,7 @@
                                 <td class="text-right">@currency($sale->grand_total)</td>
                                 <td class="text-right">@currency($sale->paid_amount)</td>
                                 <td class="text-right"><b>@currency($sale->remaining)</b></td>
-                                <td><a href="{{ route('penjualan.show', $sale->id) }}#pembayaran" class="btn btn-xs btn-success">Bayar</a></td>
+                                <td>@if (auth()->user()->canTransactSales())<a href="{{ route('penjualan.show', $sale->id) }}#pembayaran" class="btn btn-xs btn-success">Bayar</a>@else<a href="{{ route('penjualan.show', $sale->id) }}" class="btn btn-xs btn-info">Lihat</a>@endif</td>
                             </tr>
                         @empty
                             <tr><td colspan="11" class="text-center text-muted">Tidak ada piutang.</td></tr>

@@ -7,6 +7,7 @@ use App\Models\CashierSession;
 use App\Models\CashierShift;
 use App\Models\Outlet;
 use App\Models\Penjualan;
+use App\Support\MonthLock;
 use App\Support\OutletAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -177,7 +178,28 @@ class CashierSessionController extends Controller
         if ($outletId) {
             $query->where('outlet_id', $outletId);
         }
-        $sessions = $query->get();
+
+        // User ber-divisi: hanya sesi milik sendiri / kasir divisinya, dan yang tidak
+        // memuat nota divisi lain (total dan cash drawer dihitung per sesi utuh).
+        $divisionIds = $request->user()->assignedDivisionIds();
+        if ($divisionIds !== null) {
+            $query->whereNotExists(function ($sale) use ($divisionIds) {
+                $sale->select(DB::raw(1))->from('penjualans')
+                    ->whereColumn('penjualans.cashier_session_id', 'cashier_sessions.id')
+                    ->whereNull('penjualans.deleted_at')
+                    ->where(fn ($q) => $q->whereNull('penjualans.division_id')
+                        ->orWhereNotIn('penjualans.division_id', $divisionIds));
+            })->where(function ($scope) use ($divisionIds, $request) {
+                $scope->where('cashier_sessions.cashier_id', $request->user()->id)
+                    ->orWhereExists(function ($pivot) use ($divisionIds) {
+                        $pivot->select(DB::raw(1))->from('division_user')
+                            ->whereColumn('division_user.user_id', 'cashier_sessions.cashier_id')
+                            ->whereIn('division_user.division_id', $divisionIds);
+                    });
+            });
+        }
+
+        $sessions = MonthLock::restrict($query, 'opened_at')->get();
 
         $sessionIds = $sessions->pluck('id');
 
@@ -225,7 +247,7 @@ class CashierSessionController extends Controller
     private function ensureOperationAccess(CashierSession $cashierSession): void
     {
         $user = auth()->user();
-        if (in_array($user?->role, ['staff-outlet', 'kasir'], true)) {
+        if (\App\Support\PenjualanFilter::isOutletBound($user)) {
             abort_unless((int) $cashierSession->cashier_id === (int) $user->getAuthIdentifier(), 403);
             abort_unless((int) $cashierSession->outlet_id === (int) $user->outlet_id, 403);
         }

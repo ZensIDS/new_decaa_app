@@ -174,8 +174,15 @@
     @endif
     <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @mmccomputerpacitan</div>
 
+    @php
+        // Akun hanya-lihat tidak boleh masuk kasir POS: kembali ke detail nota.
+        $backUrl = auth()->user()->canTransactSales()
+            ? route('outlet.show', $penjualan->outlet_id)
+            : route('penjualan.show', $penjualan->id);
+    @endphp
+
     <div class="no-print">
-        <a href="{{ route('outlet.show', $penjualan->outlet_id) }}">Kembali</a>
+        <a href="{{ $backUrl }}">Kembali</a>
         <button type="button" class="primary" onclick="window.print(); return false;">Print {{ $paper }}mm</button>
         <div class="papers">
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
@@ -210,7 +217,7 @@
                     });
                     setTimeout(doPrint, 2000);
                 });
-                window.addEventListener('afterprint', function () { window.location.href = @json(route('outlet.show', $penjualan->outlet_id)); });
+                window.addEventListener('afterprint', function () { window.location.href = @json($backUrl); });
             })();
         </script>
     @endif

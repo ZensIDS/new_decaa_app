@@ -26,13 +26,12 @@ class RoleMiddleware
 
         // 3. Define landing pages per role
         $homeRoutes = [
-            'customer'     => 'customer.saldo',
-            'admin'        => 'dashboard',
-            'kasir'        => 'dashboard',
-            'admin-gudang' => 'dashboard',
-            'staff-outlet' => 'dashboard',
-            'owner'        => 'dashboard',
-            'superadmin'   => 'dashboard',
+            'customer'      => 'customer.saldo',
+            'superadmin'    => 'dashboard',
+            'manager'       => 'dashboard',
+            'staff-manager' => 'dashboard',
+            'supervisor'    => 'dashboard',
+            'kasir'         => 'dashboard',
         ];
 
         $target = $homeRoutes[$user->role] ?? 'login';

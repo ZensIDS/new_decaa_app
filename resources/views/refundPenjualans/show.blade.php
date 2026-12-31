@@ -62,7 +62,9 @@
             </div>
             <div class="box-footer">
                 <a href="{{ route('refundPenjualan.index') }}" class="btn btn-default">Kembali</a>
+                @if (auth()->user()->canTransactSales())
                 <a href="{{ route('refundPenjualan.create') }}" class="btn btn-primary">Proses Lagi</a>
+                @endif
             </div>
         </div>
     </section>

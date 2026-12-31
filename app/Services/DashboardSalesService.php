@@ -45,22 +45,22 @@ class DashboardSalesService
     /**
      * Payload lengkap untuk dashboard. Di-cache pendek per (periode, outlet).
      */
-    public function payload(Carbon $start, Carbon $end, ?int $outletId, bool $fresh = false, bool $withComparison = true, ?array $divisionIds = null): array
+    public function payload(Carbon $start, Carbon $end, ?int $outletId, bool $fresh = false, bool $withComparison = true, ?array $divisionIds = null, ?Carbon $since = null): array
     {
         // $withComparison=false (kasir): tanpa angka kemarin, periode sebelumnya, dan tren.
         // Kunci cache dibedakan supaya payload kasir tidak tertukar dengan payload role lain.
         $this->divisionIds = $divisionIds;
         // Divisi ikut kunci cache supaya data tidak tertukar antar user yang dibatasi.
-        $key = 'dashboard.sales.'.md5($start->toDateTimeString().'|'.$end->toDateTimeString().'|'.($outletId ?? 'all').($withComparison ? '' : '|nocmp').($divisionIds === null ? '' : '|div:'.implode(',', $divisionIds)));
+        $key = 'dashboard.sales.'.md5($start->toDateTimeString().'|'.$end->toDateTimeString().'|'.($outletId ?? 'all').($withComparison ? '' : '|nocmp').($divisionIds === null ? '' : '|div:'.implode(',', $divisionIds)).($since ? '|since:'.$since->toDateString() : ''));
 
         if ($fresh) {
             Cache::forget($key);
         }
 
-        return Cache::remember($key, self::CACHE_SECONDS, fn () => $this->build($start, $end, $outletId, $withComparison));
+        return Cache::remember($key, self::CACHE_SECONDS, fn () => $this->build($start, $end, $outletId, $withComparison, $since));
     }
 
-    protected function build(Carbon $start, Carbon $end, ?int $outletId, bool $withComparison = true): array
+    protected function build(Carbon $start, Carbon $end, ?int $outletId, bool $withComparison = true, ?Carbon $since = null): array
     {
         $now = now();
         $todayStart = $now->copy()->startOfDay();
@@ -75,8 +75,9 @@ class DashboardSalesService
         $period = $this->totals($start, $end, $outletId);
         $today = $this->totals($todayStart, $todayEnd, $outletId);
         // Tanpa pembanding: angka kemarin / periode sebelumnya tidak dihitung dan tidak dikirim.
-        $previous = $withComparison ? $this->totals($prevStart, $prevEnd, $outletId) : null;
-        $yesterday = $withComparison ? $this->totals($yStart, $yEnd, $outletId) : null;
+        // $since: batas data user; pembanding yang melewatinya tidak dihitung.
+        $previous = $withComparison && (! $since || $prevStart->gte($since)) ? $this->totals($prevStart, $prevEnd, $outletId) : null;
+        $yesterday = $withComparison && (! $since || $yStart->gte($since)) ? $this->totals($yStart, $yEnd, $outletId) : null;
 
         $perMonth = $days > self::MAX_DAILY_POINTS;
 

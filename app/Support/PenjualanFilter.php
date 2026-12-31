@@ -37,7 +37,7 @@ class PenjualanFilter
     ];
 
     /** Peran yang hanya boleh melihat outlet sendiri. */
-    public const OUTLET_BOUND_ROLES = ['staff-outlet', 'kasir'];
+    public const OUTLET_BOUND_ROLES = ['staff-manager', 'supervisor', 'kasir'];
 
     /**
      * Peran yang periodenya DIKUNCI hanya hari ini (kasir). Dipaksa di server:
@@ -95,6 +95,14 @@ class PenjualanFilter
         return $user && in_array($user->role, self::DATE_LOCKED_ROLES, true);
     }
 
+    /** Pilihan periode yang tersedia untuk user. */
+    public static function presetsFor(?User $user): array
+    {
+        return MonthLock::applies($user)
+            ? array_diff_key(self::PRESETS, ['last30' => 1, 'last_month' => 1])
+            : self::PRESETS;
+    }
+
     public static function fromRequest(Request $request): self
     {
         $f = new self();
@@ -108,6 +116,10 @@ class PenjualanFilter
         }
         if (! array_key_exists($preset, self::PRESETS)) {
             $preset = 'today';
+        }
+        $monthLocked = MonthLock::applies($request->user());
+        if ($monthLocked && ! array_key_exists($preset, self::presetsFor($request->user()))) {
+            $preset = 'this_month';
         }
 
         switch ($preset) {
@@ -141,6 +153,11 @@ class PenjualanFilter
             default: // today
                 $start = $today->copy();
                 $end = $today->copy();
+        }
+
+        if ($monthLocked) {
+            $start = $start->max(MonthLock::start());
+            $end = $end->max(MonthLock::start());
         }
 
         $f->preset = $preset;
@@ -387,7 +404,7 @@ class PenjualanFilter
         $outlets = OutletAccess::outlets();
 
         $kasirs = User::query()
-            ->whereIn('role', ['kasir', 'staff-outlet', 'owner', 'admin', 'superadmin'])
+            ->whereIn('role', ['kasir', 'supervisor', 'staff-manager', 'manager', 'superadmin'])
             ->when(self::isOutletBound($user), fn ($q) => $q->where('outlet_id', $user->outlet_id))
             ->when(self::isOwnAccountOnly($user), fn ($q) => $q->whereKey($user->id))
             ->orderBy('name')

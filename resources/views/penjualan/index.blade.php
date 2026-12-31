@@ -58,9 +58,13 @@
     <section class="content">
         {{-- Tombol aksi --}}
         <div style="margin-bottom:12px">
+            @if (auth()->user()->canTransactSales())
             <a href="{{ route('penjualan.create') }}" class="btn btn-primary"><i class="fa fa-plus"></i> Buat Penjualan Baru</a>
+            @endif
             <a href="{{ route('cashier.history') }}" class="btn btn-info"><i class="fa fa-history"></i> History Kasir</a>
+            @if (auth()->user()->canTransactSales())
             <a href="{{ route('refundPenjualan.create') }}" class="btn btn-warning"><i class="fa fa-exchange"></i> Retur / Ganti Barang</a>
+            @endif
             <a href="#" id="btnRekap" class="btn btn-success" title="Lihat rekap sesuai filter aktif"><i class="fa fa-eye"></i> Lihat Rekap</a>
         </div>
 
@@ -294,7 +298,8 @@ $(function () {
     if (!DATE_LOCKED) {
         var rs = moment($range.data('start'), FMT_API), re = moment($range.data('end'), FMT_API);
         $range.daterangepicker({
-            startDate: rs, endDate: re, autoUpdateInput: false, locale: LOCALE
+            startDate: rs, endDate: re, autoUpdateInput: false, locale: LOCALE,
+            minDate: @json(\App\Support\MonthLock::applies()) ? moment().startOf('month') : false
         }).on('apply.daterangepicker', function (ev, picker) {
             $(this).val(picker.startDate.format(FMT_VIEW) + ' - ' + picker.endDate.format(FMT_VIEW));
             applyFilter();

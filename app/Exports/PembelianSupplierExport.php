@@ -39,7 +39,8 @@ class PembelianSupplierExport implements FromView
             return $query->where('outlet_id', $outlet_id);
         })
             ->when($this->startDate && $this->endDate, function ($query) {
-                return $query->whereBetween('created_at', [$this->startDate, $this->endDate]);
+                return $query->whereDate('created_at', '>=', $this->startDate)
+                    ->whereDate('created_at', '<=', $this->endDate);
             })->get();
 
         return view('exports.laporan-pembelian-supplier', ['pembelians' => $pembelians]);

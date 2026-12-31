@@ -36,9 +36,9 @@
         </li>
         @endif
 
-        @if ($me->isSuperadmin())
+        @if ($me->canApprovePoAndTax())
         <li class="{{ request()->is('pengaturan-pajak') ? 'active' : '' }}">
-            <a href="{{ route('pengaturan.pajak') }}"><i class="fa fa-percent"></i><span>Pengaturan Pajak</span></a>
+            <a href="{{ route('pengaturan.pajak') }}"><i class="fa fa-gear"></i><span>Pengaturan Pajak</span></a>
         </li>
         @endif
 
@@ -55,8 +55,8 @@
         </li>
         @endif
 
-        {{-- Nota Fiktif (khusus superadmin; tidak mempengaruhi stok & laporan) --}}
-        @if ($me->isSuperadmin())
+        {{-- Nota Fiktif (superadmin & manager; tidak mempengaruhi stok & laporan) --}}
+        @if ($me->canUseNotaFiktif())
         <li class="{{ request()->is('nota-fiktif*') ? 'active' : '' }}">
             <a href="{{ route('nota-fiktif.index') }}"><i class="fa fa-file-text-o"></i><span>Nota </span></a>
         </li>

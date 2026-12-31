@@ -57,6 +57,7 @@ return [
         'owner-stocks'     => 'Stok Toko',
         'outlet-purchases' => 'Belanja Langsung',
         'cart'             => 'Keranjang',
+        'nota-fiktif'      => 'Nota Fiktif',
     ],
 
     // Kolom yang dipakai untuk membentuk label & snapshot (urutan prioritas).
