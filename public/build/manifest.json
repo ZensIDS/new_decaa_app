@@ -2,8 +2,8 @@
   "_nota-preview-eca65cdf.js": {
     "file": "assets/nota-preview-eca65cdf.js"
   },
-  "_printer-b3809890.js": {
-    "file": "assets/printer-b3809890.js"
+  "_printer-a82d0b77.js": {
+    "file": "assets/printer-a82d0b77.js"
   },
   "resources/js/pos.css": {
     "file": "assets/pos-3f794d2f.css",
@@ -13,18 +13,18 @@
     "css": [
       "assets/pos-3f794d2f.css"
     ],
-    "file": "assets/pos-58a6c9b3.js",
+    "file": "assets/pos-ecf88fc1.js",
     "imports": [
-      "_printer-b3809890.js",
+      "_printer-a82d0b77.js",
       "_nota-preview-eca65cdf.js"
     ],
     "isEntry": true,
     "src": "resources/js/pos.js"
   },
   "resources/js/printer-page.js": {
-    "file": "assets/printer-page-0e608eb5.js",
+    "file": "assets/printer-page-b34cbc7e.js",
     "imports": [
-      "_printer-b3809890.js"
+      "_printer-a82d0b77.js"
     ],
     "isEntry": true,
     "src": "resources/js/printer-page.js"
