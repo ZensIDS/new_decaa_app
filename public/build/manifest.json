@@ -6,14 +6,14 @@
     "file": "assets/printer-b3809890.js"
   },
   "resources/js/pos.css": {
-    "file": "assets/pos-74ed6298.css",
+    "file": "assets/pos-45e4c89d.css",
     "src": "resources/js/pos.css"
   },
   "resources/js/pos.js": {
     "css": [
-      "assets/pos-74ed6298.css"
+      "assets/pos-45e4c89d.css"
     ],
-    "file": "assets/pos-d2d221ee.js",
+    "file": "assets/pos-6f84d7ad.js",
     "imports": [
       "_printer-b3809890.js",
       "_nota-preview-eca65cdf.js"

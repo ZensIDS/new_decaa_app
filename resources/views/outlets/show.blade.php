@@ -9,7 +9,7 @@
     @php($activeShift = $cashierSession?->activeShifts?->first())
     <section class="content">
         <div class="pos-header">
-            <div>
+            <div class="pos-desktop-only">
                 <strong>{{ $outlet->name }}</strong>
                 @if ($cashierSession)
                     <span class="label label-success pos-open-label"><i class="fa fa-unlock"></i> Kasir terbuka</span>
@@ -43,18 +43,24 @@
                     </form>
                 @endif
                 {{-- <span class="pos-shortcuts">F2 Cari · F3 Scan · F8 Voucher · F10 Process</span> --}}
-                <a class="btn btn-xs btn-warning" href="{{ route('refundPenjualan.create', ['outlet_id' => $outlet->id]) }}">
+                <a class="btn btn-xs btn-warning pos-desktop-only" href="{{ route('refundPenjualan.create', ['outlet_id' => $outlet->id]) }}">
                     <i class="fa fa-exchange"></i> Retur barang
                 </a>
                 @if ($cashierSession)
+                    <button type="button" class="btn btn-xs btn-default pos-mobile-only" onclick="window.dispatchEvent(new Event('pos:recent-sales'))">
+                        <i class="fa fa-print"></i> Cetak Ulang
+                    </button>
                     <button type="button" class="btn btn-xs btn-warning" data-toggle="modal" data-target="#changeShiftModal">
                         <i class="fa fa-refresh"></i> Ganti shift
                     </button>
-                    <a class="btn btn-xs btn-info" href="{{ route('cashier.history', ['outlet_id' => $outlet->id]) }}" target="_blank">
+                    <a class="btn btn-xs btn-info pos-desktop-only" href="{{ route('cashier.history', ['outlet_id' => $outlet->id]) }}" target="_blank">
                         <i class="fa fa-history"></i> History
                     </a>
-                    <a class="btn btn-xs btn-info" href="{{ route('penjualan.index', ['outlet_id' => $outlet->id]) }}" target="_blank">
+                    <a class="btn btn-xs btn-info pos-desktop-only" href="{{ route('penjualan.index', ['outlet_id' => $outlet->id]) }}" target="_blank">
                         <i class="fa fa-file-text"></i> Daftar Penjualan
+                    </a>
+                    <a class="btn btn-xs btn-info pos-mobile-only" href="{{ route('penjualan.index', ['outlet_id' => $outlet->id]) }}">
+                        <i class="fa fa-arrow-left"></i> Kembali
                     </a>
                     <button type="button" class="btn btn-xs btn-danger" data-toggle="modal" data-target="#closeCashierModal">
                         <i class="fa fa-lock"></i> Tutup kasir
@@ -281,6 +287,23 @@
             .pos-header { display:block; }
             .pos-header-actions { justify-content:flex-start; margin-top:8px; }
             .pos-header-actions .pos-shortcuts { display:none; }
+        }
+        /* Bar tombol ditempel ke bawah layar, tidak bergantung pada tinggi elemen di atasnya. */
+        @@media (max-width: 1199px), (pointer: coarse) {
+            /* transform/padding dari tema membuat position: fixed dihitung dari kotak konten, bukan layar. */
+            body.pos-mode .wrapper, body.pos-mode .content-wrapper { transform: none !important; -webkit-transform: none !important; padding-top: 0 !important; }
+            body.pos-mode .pos-paybar { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 1020; margin: 0; gap: 6px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 3px solid #605ca8; }
+            body.pos-mode .pos-paybar .btn { margin: 0; min-height: 44px; }
+            body.pos-mode .pos-paybar .btn-success { min-height: 52px; }
+            body.pos-mode .content { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important; }
+        }
+        .pos-mobile-only { display:none; }
+        @@media (max-width: 1199px), (pointer: coarse) {
+            .pos-mode .pos-desktop-only { display:none !important; }
+            .pos-mode .pos-mobile-only { display:inline-block; }
+            .pos-mode .pos-header { padding:6px 8px; margin-bottom:8px; min-height:0; }
+            .pos-mode .pos-header-actions { margin-top:0; justify-content:flex-start; }
+            .pos-mode .pos-header-actions .btn { min-height:34px; padding-top:7px; }
         }
     </style>
 @endsection

@@ -83,3 +83,4 @@
 - 31 Des 2026: Setting Printer dipindah dari layar kasir ke sidebar; halaman struk mendapat tombol cetak Bluetooth. Menunggu build dan tes.
 
 - 31 Des 2026: Perbaikan tombol Proses dan Bayar tenggelam di HP (tinggi layar 100dvh, tombol Proses dikunci di bawah). Menunggu build dan tes.
+- 31 Des 2026: Header kasir HP diringkas (Cetak Ulang, Ganti shift, Kembali, Tutup kasir); Cari dan Scan berdampingan.

@@ -586,6 +586,12 @@ const Cart = () => {
             .catch(() => setErrorMessage("Daftar transaksi tidak dapat dimuat."));
     };
 
+    // Tombol Cetak Ulang ada di bagian atas halaman (Blade).
+    useEffect(() => {
+        window.addEventListener("pos:recent-sales", openRecentSales);
+        return () => window.removeEventListener("pos:recent-sales", openRecentSales);
+    }, []);
+
     // Struk 58/80mm dikirim langsung ke printer. Nota A4 dan laptop tetap lewat dialog print.
     const useBluetooth = (type) => window.matchMedia("(pointer: coarse)").matches && String(type || "").startsWith("struk");
 
@@ -806,7 +812,6 @@ const Cart = () => {
                             <>
                                 <button type="button" className="btn btn-default" onClick={holdTransaction} disabled={!cart.length}>Hold</button>
                                 <button type="button" className="btn btn-default" onClick={recallTransaction}>Daftar Hold</button>
-                                <button type="button" className="btn btn-default" onClick={openRecentSales}>Cetak Ulang</button>
                             </>
                         )}
                         notaPanel={notaControls}
