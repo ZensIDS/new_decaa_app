@@ -26,7 +26,7 @@ const prorate = (total, weights) => {
 
 /** lines: [{ amount, pphType, discountType, discountValue }] */
 export const calculateSale = (lines, options) => {
-    const { useDiscount, useTax, forcePph22, notaType, notaValue, ppnRate, pph22Min } = options;
+    const { useDiscount, useTax, usePph, forcePph22, notaType, notaValue, ppnRate, pph22Min } = options;
 
     const after = lines.map((line) => line.amount - (useDiscount ? discount(line.amount, line.discountType, line.discountValue) : 0));
     const afterSum = after.reduce((a, b) => a + b, 0);
@@ -40,7 +40,7 @@ export const calculateSale = (lines, options) => {
 
     let pph22 = 0;
     let pph23 = 0;
-    if (useTax) {
+    if (usePph) {
         lines.forEach((line, index) => {
             if (line.pphType === "pph22" && applyPph22) pph22 += Math.round((dppLines[index] * PPH22_RATE) / 100);
             if (line.pphType === "pph23") pph23 += Math.round((dppLines[index] * PPH23_RATE) / 100);
@@ -54,7 +54,7 @@ export const calculateSale = (lines, options) => {
         ppn,
         pph22,
         pph23,
-        canForcePph22: useTax && pph22Dpp > 0 && pph22Dpp <= pph22Min,
+        canForcePph22: usePph && pph22Dpp > 0 && pph22Dpp <= pph22Min,
         total: dpp + ppn - pph22 - pph23,
     };
 };

@@ -161,6 +161,7 @@ class CashierSaleService
                 'discount_type' => ! empty($data['use_discount']) ? ($data['discount_type'] ?? null) : null,
                 'discount_value' => ! empty($data['use_discount']) ? ($data['discount_value'] ?? 0) : 0,
                 'use_tax' => ! empty($data['use_tax']),
+                'use_pph' => ! empty($data['use_pph']),
                 'ppn_rate' => AppSetting::ppnRate(),
                 'force_pph22' => ! empty($data['force_pph22']),
             ]);
@@ -196,7 +197,11 @@ class CashierSaleService
             }
 
             $notaType = $data['nota_type'] ?? NotaNumberService::DEFAULT_TYPE;
-            $issued = $this->notaNumbers->next($notaType, now());
+            // Tanggal manual hanya untuk penjualan di luar kasir; jamnya mengikuti waktu input.
+            $saleDate = $plain && ! empty($data['tanggal'])
+                ? \Illuminate\Support\Carbon::parse($data['tanggal'])->setTimeFrom(now())
+                : now();
+            $issued = $this->notaNumbers->next($notaType, $saleDate);
 
             $order = Penjualan::create([
                 'code' => $issued['code'],
@@ -222,6 +227,7 @@ class CashierSaleService
                 'promotion_total' => $promotionTotal,
                 'voucher_total' => $voucherTotal,
                 'use_tax' => ! empty($data['use_tax']),
+                'use_pph' => ! empty($data['use_pph']),
                 'nota_discount_type' => $tax['nota_discount_total'] > 0 ? $data['discount_type'] : null,
                 'nota_discount_value' => $tax['nota_discount_total'] > 0 ? $data['discount_value'] : 0,
                 ...\Illuminate\Support\Arr::only($tax, [
@@ -236,6 +242,8 @@ class CashierSaleService
                 'payment_reference' => $data['payment_reference'] ?? null,
                 'status' => 'paid',
             ]);
+
+            $order->forceFill(['created_at' => $saleDate])->save();
 
             $this->notaNumbers->record($order, $issued, $user->getAuthIdentifier());
 
@@ -295,7 +303,7 @@ class CashierSaleService
                 Transaction::create([
                     'penjualan_id' => $order->id,
                     'payment_method' => $data['payment_method_id'],
-                    'tanggal' => now(),
+                    'tanggal' => $saleDate,
                     'status' => 'paid',
                 ]);
             }
@@ -307,7 +315,7 @@ class CashierSaleService
             // Nota tempo: DP menjadi pembayaran pertama di riwayat.
             if ($paidAmount > 0 && $paidAmount < $grandTotal) {
                 $order->payments()->create([
-                    'paid_at' => today(),
+                    'paid_at' => $saleDate->toDateString(),
                     'amount' => $paidAmount,
                     'payment_method_id' => $data['payment_method_id'] ?? null,
                     'payment_method_name' => ! empty($data['payment_method_id'])

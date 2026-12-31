@@ -4,6 +4,7 @@ import { formatIdNumber, formatRupiah } from "../utils";
 export const emptyAdjustment = {
     useDiscount: false,
     useTax: false,
+    usePph: false,
     forcePph22: false,
     notaType: "nominal",
     notaValue: "",
@@ -54,7 +55,10 @@ const DiscountTaxPanel = ({ cart, adjustment, onChange, sale, ppnRate, pph22Min 
                     <input type="checkbox" checked={adjustment.useDiscount} onChange={(event) => update({ useDiscount: event.target.checked })} /> Diskon
                 </label>
                 <label style={{ margin: 0 }}>
-                    <input type="checkbox" checked={adjustment.useTax} onChange={(event) => update({ useTax: event.target.checked })} /> Pajak (PPN {ppnRate}% &amp; PPh)
+                    <input type="checkbox" checked={adjustment.useTax} onChange={(event) => update({ useTax: event.target.checked })} /> PPN {ppnRate}%
+                </label>
+                <label style={{ margin: 0 }}>
+                    <input type="checkbox" checked={adjustment.usePph} onChange={(event) => update({ usePph: event.target.checked })} /> PPh
                 </label>
                 {sale.canForcePph22 && (
                     <label style={{ margin: 0, fontWeight: 400 }}>
@@ -78,13 +82,13 @@ const DiscountTaxPanel = ({ cart, adjustment, onChange, sale, ppnRate, pph22Min 
                     </>
                 )}
             </div>
-            {(adjustment.useDiscount || adjustment.useTax) && (
+            {(adjustment.useDiscount || adjustment.useTax || adjustment.usePph) && (
                 <div className="small text-muted" style={{ display: "flex", flexWrap: "wrap", columnGap: 14, marginTop: 4 }}>
                     {adjustment.useDiscount && <span>Diskon: <b className="text-danger">-{formatRupiah(sale.discountTotal)}</b></span>}
-                    {adjustment.useTax && (
+                    {(adjustment.useTax || adjustment.usePph) && (
                         <>
                             <span>DPP: <b>{formatRupiah(sale.dpp)}</b></span>
-                            <span>PPN: <b>{formatRupiah(sale.ppn)}</b></span>
+                            {adjustment.useTax && <span>PPN: <b>{formatRupiah(sale.ppn)}</b></span>}
                             {sale.pph22 > 0 && <span>PPh 22: <b className="text-danger">-{formatRupiah(sale.pph22)}</b></span>}
                             {sale.pph23 > 0 && <span>PPh 23: <b className="text-danger">-{formatRupiah(sale.pph23)}</b></span>}
                         </>

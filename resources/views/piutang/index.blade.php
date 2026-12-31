@@ -19,10 +19,10 @@
                     </div>
                 @endunless
                 <div class="col-md-3 form-group">
-                    <select name="division_id" class="form-control">
+                    <select name="division_id" class="form-control" onchange="this.form.submit()">
                         <option value="">Semua divisi</option>
                         @foreach ($divisions as $division)
-                            <option value="{{ $division->id }}" {{ request('division_id') == $division->id ? 'selected' : '' }}>{{ $division->name }}{{ $bound ? '' : ' ('.$division->outlet?->name.')' }}</option>
+                            <option value="{{ $division->id }}" {{ request('division_id') == $division->id ? 'selected' : '' }}>{{ \App\Support\DivisionScope::label($division) }}</option>
                         @endforeach
                     </select>
                 </div>

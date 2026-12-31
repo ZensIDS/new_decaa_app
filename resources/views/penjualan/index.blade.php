@@ -70,7 +70,7 @@
 
         {{-- Filter --}}
         @php
-            $advOpen = (! $bound && $filter->outletId) || $filter->divisionId || $filter->kasirId || $filter->method !== '' || $filter->status !== 'all';
+            $advOpen = (! $bound && $filter->outletId) || $filter->divisionId || $filter->kasirId || $filter->method !== '' || $filter->status !== 'all' || $filter->payment !== '';
         @endphp
         <div class="box box-primary pj-filter">
             <div class="box-body">
@@ -179,6 +179,16 @@
                         </div>
                         <div class="col-md-3 col-sm-6">
                             <div class="form-group">
+                                <label for="f-bayar">Status pembayaran</label>
+                                <select id="f-bayar" class="form-control">
+                                    <option value="">Semua</option>
+                                    <option value="lunas" @selected($filter->payment === 'lunas')>Lunas</option>
+                                    <option value="belum" @selected($filter->payment === 'belum')>Belum Lunas</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="form-group">
                                 <label for="f-status">Status</label>
                                 <select id="f-status" class="form-control">
                                     <option value="all" @selected($filter->status === 'all')>Semua</option>
@@ -255,6 +265,7 @@
                             <th class="text-right">Item</th>
                             <th>Metode</th>
                             <th class="text-right">Grand Total</th>
+                            <th>Status</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -320,6 +331,7 @@ $(function () {
         if ($('#f-kasir').val())  { p.kasir_id = $('#f-kasir').val(); }
         if ($('#f-metode').val()) { p.metode = $('#f-metode').val(); }
         if ($('#f-status').val() && $('#f-status').val() !== 'all') { p.status = $('#f-status').val(); }
+        if ($('#f-bayar').val()) { p.bayar = $('#f-bayar').val(); }
         var q = $.trim($('#f-q').val());
         if (q) { p.q = q; }
         return p;
@@ -405,6 +417,11 @@ $(function () {
             {data: 'item_count', orderable: false, className: 'num'},
             {data: 'metode', render: function (v) { return '<span class="label label-default">' + esc(v) + '</span>'; }},
             {data: 'grand', className: 'num', render: function (v) { return '<b>' + rp(v) + '</b>'; }},
+            {data: 'bayar', orderable: false, render: function (v) {
+                var map = {lunas: ['success', 'Lunas'], sebagian: ['warning', 'Belum Lunas (Sebagian)'], belum: ['danger', 'Belum Lunas']};
+                var s = map[v] || map.lunas;
+                return '<span class="label label-' + s[0] + '">' + s[1] + '</span>';
+            }},
             {data: 'aksi_html', orderable: false, className: 'text-nowrap'}
         ]
     });
@@ -448,7 +465,7 @@ $(function () {
     filterDivisi();
     $('#f-outlet').on('change', filterDivisi);
 
-    $('#f-outlet, #f-divisi, #f-kasir, #f-metode, #f-status').on('change', applyFilter);
+    $('#f-outlet, #f-divisi, #f-kasir, #f-metode, #f-status, #f-bayar').on('change', applyFilter);
 
     $('#f-preset').on('change', function () {
         var custom = $(this).val() === 'custom';
@@ -466,6 +483,7 @@ $(function () {
         $('#f-q').val('');
         $('#f-kasir, #f-metode').val('').trigger('change.select2');
         $('#f-status').val('all');
+        $('#f-bayar').val('');
         $('#f-divisi').val('');
         if (!BOUND) { $('#f-outlet').val('').trigger('change.select2'); filterDivisi(); }
         applyFilter();

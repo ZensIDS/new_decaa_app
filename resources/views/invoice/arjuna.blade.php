@@ -77,7 +77,7 @@
                 <tr class="sum"><td colspan="{{ $span }}">{{ $label }}</td><td>{{ $money($value) }}</td></tr>
             @endforeach
             <tr class="sum"><td colspan="{{ $span }}"><b>TOTAL</b></td><td><b>{{ $money($doc['total']) }}</b></td></tr>
-            @if ($doc['remaining'] > 0)
+            @if ($doc['remaining'] > 0 || ($doc['show_paid'] ?? false))
                 <tr class="sum"><td colspan="{{ $span }}">TERBAYAR</td><td>{{ $money($doc['paid']) }}</td></tr>
                 <tr class="sum"><td colspan="{{ $span }}"><b>SISA</b></td><td><b>{{ $money($doc['remaining']) }}</b></td></tr>
             @endif

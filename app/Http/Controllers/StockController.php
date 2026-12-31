@@ -338,51 +338,43 @@ class StockController extends Controller
             ->orderBy('lokasi')
             ->pluck('lokasi');
 
-        $supplierOptions = \App\Models\Supplier::orderBy('name')
-            ->whereHas('pembelians.stocks', fn($q) => $q->where('qty', '>=', 0)->whereNotNull('sku'))
-            ->get(['id', 'name']);
-
         return view('stocks.opname', [
             'lokasiOptions'   => $lokasiOptions,
-            'supplierOptions' => $supplierOptions,
+            'categoryOptions' => \App\Models\Category::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
+    // Opname per produk: semua batch/supplier digabung.
     public function getOpnameData(Request $request)
     {
         $request->validate([
-            'supplier_id' => 'required|integer|exists:suppliers,id',
+            'category_id' => 'required|integer|exists:categories,id',
         ]);
 
-        $query = Stock::with('product', 'pembelian.supplier')
+        $query = Stock::with('product')
             ->where('qty', '>=', 0)
             ->whereNotNull('sku')
-            ->orderBy('product_id')
-            ->orderBy('sku');
-
-        $query->whereHas('pembelian', fn($q) => $q->where('supplier_id', $request->input('supplier_id')));
-
-        if ($lokasi = $request->input('lokasi')) {
-            $query->whereHas('product', fn($q) => $q->where('lokasi', $lokasi));
-        }
+            ->whereHas('product', function ($q) use ($request) {
+                $q->where('category_id', $request->input('category_id'));
+                if ($lokasi = $request->input('lokasi')) {
+                    $q->where('lokasi', $lokasi);
+                }
+            });
 
         $stocks = $query->get()
-            ->filter(fn($stock) => $stock->product !== null) // produk sudah dihapus -> skip dari opname
-            ->map(function ($stock) {
+            ->groupBy('product_id')
+            ->map(function ($batches) {
+                $product = $batches->first()->product;
+
                 return [
-                    'id'            => $stock->id,
-                    'product_id'    => $stock->product_id,
-                    'product_name'  => $stock->product->name,
-                    'product_code'  => $stock->product->code,
-                    'sku'           => $stock->sku,
-                    'satuan'        => $stock->product->satuan ?? 'pcs',
-                    'qty'           => $stock->qty,
-                    'qty_reserved'  => $stock->qty_reserved,
-                    'qty_available' => $stock->qty_available,
-                    'keterangan'    => $stock->adjustment?->keterangan ?? '',
-                    'supplier'      => $stock->pembelian?->supplier?->name ?? '-',
+                    'product_id'   => $product->id,
+                    'product_name' => $product->name,
+                    'product_code' => $product->code,
+                    'satuan'       => $product->satuan ?? 'pcs',
+                    'qty'          => round($batches->sum('qty'), 2),
                 ];
-            });
+            })
+            ->sortBy('product_name');
 
         return response()->json(['stocks' => $stocks->values()]);
     }
@@ -390,60 +382,82 @@ class StockController extends Controller
     public function saveOpname(Request $request)
     {
         $request->validate([
-            'adjustment_date'           => 'required|date',
-            'items'                     => 'required|array',
-            'items.*.stock_id'          => 'required|exists:stocks,id',
-            'items.*.selisih'           => 'required|numeric',
-            'items.*.system_qty'        => 'nullable|numeric',
-            'items.*.physical_qty'      => 'nullable|numeric',
-            'items.*.keterangan'        => 'nullable|string',
+            'adjustment_date'    => 'required|date',
+            'items'              => 'required|array',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.selisih'    => 'required|numeric',
+            'items.*.keterangan' => 'nullable|string',
         ], [
-            'adjustment_date.required'  => 'Tanggal penyesuaian harus diisi.',
-            'adjustment_date.date'      => 'Tanggal penyesuaian harus berupa tanggal yang valid.',
-            'items.required'            => 'Item harus diisi.',
-            'items.array'               => 'Item harus berupa array.',
-            'items.*.stock_id.required' => 'Stok harus dipilih.',
-            'items.*.stock_id.exists'   => 'Stok yang dipilih tidak ditemukan.',
-            'items.*.selisih.required'  => 'Selisih harus diisi.',
-            'items.*.selisih.numeric'   => 'Selisih harus berupa angka.',
-            'items.*.keterangan.string' => 'Keterangan harus berupa teks.',
+            'adjustment_date.required'    => 'Tanggal penyesuaian harus diisi.',
+            'items.required'              => 'Item harus diisi.',
+            'items.*.product_id.required' => 'Produk harus dipilih.',
+            'items.*.selisih.numeric'     => 'Selisih harus berupa angka.',
         ]);
 
         DB::beginTransaction();
         try {
             foreach ($request->items as $item) {
-                if ($item['selisih'] != 0) {
-                    $stock = Stock::find($item['stock_id']);
+                $sisa = round((float) $item['selisih'], 2);
+                if ($sisa == 0) {
+                    continue;
+                }
 
-                    // Create adjustment record
+                $batches = Stock::where('product_id', $item['product_id'])
+                    ->where('qty', '>=', 0)
+                    ->whereNotNull('sku')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($batches->isEmpty()) {
+                    throw new \Exception('Produk tidak memiliki data stok.');
+                }
+
+                // Kurang: potong dari batch terlama. Lebih: tambahkan ke batch terbaru.
+                foreach ($sisa > 0 ? collect([$batches->last()]) : $batches as $stock) {
+                    $ubah = $sisa > 0 ? $sisa : -min((float) $stock->qty, -$sisa);
+                    if ($ubah == 0) {
+                        continue;
+                    }
+
+                    $oldQty = $stock->qty;
+                    $newQty = $oldQty + $ubah;
+
                     $savedAdj = StockAdjustment::create([
                         'adjustment_date' => $request->adjustment_date,
                         'product_id'      => $stock->product_id,
                         'stock_id'        => $stock->id,
                         'sku'             => $stock->sku,
-                        'quantity'        => $item['selisih'],
-                        'system_qty'      => $item['system_qty'] ?? $stock->qty,
-                        'physical_qty'    => $item['physical_qty'] ?? ($stock->qty + $item['selisih']),
+                        'quantity'        => $ubah,
+                        'system_qty'      => $oldQty,
+                        'physical_qty'    => $newQty,
                         'reason'          => $item['keterangan'] ?? null,
                         'status'          => 'Selesai',
                         'keterangan'      => $item['keterangan'] ?? null,
                     ]);
 
-                    $newQty = $stock->qty + $item['selisih'];
                     $stock->update(['qty' => $newQty]);
 
-                    // Log movement
                     StockMovement::create([
                         'product_id'     => $stock->product_id,
                         'user_id'        => auth()->id(),
                         'type'           => 'adjustment',
                         'reference_type' => StockAdjustment::class,
                         'reference_id'   => $savedAdj->id,
-                        'qty_in'         => $item['selisih'] > 0 ? $item['selisih'] : 0,
-                        'qty_out'        => $item['selisih'] < 0 ? abs($item['selisih']) : 0,
+                        'qty_in'         => $ubah > 0 ? $ubah : 0,
+                        'qty_out'        => $ubah < 0 ? abs($ubah) : 0,
                         'balance'        => $newQty,
                         'notes'          => "Stock opname adjustment - SKU: {$stock->sku} - " . ($item['keterangan'] ?? 'Stock adjustment'),
                     ]);
+
+                    $sisa = round($sisa - $ubah, 2);
+                    if ($sisa == 0) {
+                        break;
+                    }
+                }
+
+                if ($sisa != 0) {
+                    throw new \Exception('Pengurangan melebihi stok di sistem. Muat ulang halaman.');
                 }
             }
 
@@ -504,8 +518,8 @@ class StockController extends Controller
             $query->whereHas('product', fn($q) => $q->where('lokasi', $lokasi));
         }
 
-        if ($supplierId = $request->input('supplier_id')) {
-            $query->whereHas('pembelian', fn($q) => $q->where('supplier_id', $supplierId));
+        if ($categoryId = $request->input('category_id')) {
+            $query->whereHas('product', fn($q) => $q->where('category_id', $categoryId));
         }
 
         // Konversi ke collection Stock-like agar kompatibel dengan StockOpnameTemplateExport

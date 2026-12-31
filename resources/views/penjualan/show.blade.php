@@ -36,19 +36,13 @@
                                         {{ $penjualan->kas?->name ?? $penjualan->paymentMethod?->name ?? $penjualan->transaction?->payment?->name ?? 'Tunai' }}
                                     </td>
                                 </tr>
-                                @if ($penjualan->payment_reference)
-                                    <tr>
-                                        <td colspan="2">Nomor Referensi</td>
-                                        <td colspan="{{ $cols - 2 }}">{{ $penjualan->payment_reference }}</td>
-                                    </tr>
-                                @endif
                                 <tr>
                                     <td colspan="2">Kassa (akun)</td>
                                     <td colspan="{{ $cols - 2 }}">{{ $penjualan->kasir->name ?? '___customer' }}</td>
                                 </tr>
                                 <tr>
                                     <td colspan="2">Nama kasir shift</td>
-                                    <td colspan="{{ $cols - 2 }}">{{ $penjualan->cashierShift?->name ?? '—' }}</td>
+                                    <td colspan="{{ $cols - 2 }}">{{ $penjualan->shift_name ?? '—' }}</td>
                                 </tr>
                                 <tr>
                                     <td colspan="2">Outlet</td>
@@ -105,13 +99,13 @@
                                 @endif
                                 @if ($penjualan->use_tax)
                                     <tr><th colspan="{{ $cols }}" class="text-sm text-right">PPN {{ $penjualan->ppn_rate }}% : @currency($penjualan->ppn_amount)</th></tr>
+                                @endif
                                     @if ($penjualan->pph22_amount > 0)
                                         <tr><th colspan="{{ $cols }}" class="text-sm text-right">PPh 22 : -@currency($penjualan->pph22_amount)</th></tr>
                                     @endif
                                     @if ($penjualan->pph23_amount > 0)
                                         <tr><th colspan="{{ $cols }}" class="text-sm text-right">PPh 23 : -@currency($penjualan->pph23_amount)</th></tr>
                                     @endif
-                                @endif
                                 <tr>
                                     <th colspan="{{ $cols }}" class="text-right">Grand Total : @currency($grandTotal)</th>
                                 </tr>

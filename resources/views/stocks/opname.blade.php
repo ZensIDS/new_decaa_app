@@ -29,15 +29,15 @@
                                 </td>
                             </tr>
                             <tr>
-                                <td style="white-space:nowrap">Supplier <span class="text-red">*</span></td>
+                                <td style="white-space:nowrap">Kategori <span class="text-red">*</span></td>
                                 <td colspan="3">
-                                    <select id="filterSupplier" class="form-control select2">
-                                        <option value="">-- Pilih Supplier --</option>
-                                        @foreach($supplierOptions as $sup)
-                                            <option value="{{ $sup->id }}">{{ $sup->name }}</option>
+                                    <select id="filterCategory" class="form-control select2">
+                                        <option value="">-- Pilih Kategori --</option>
+                                        @foreach($categoryOptions as $cat)
+                                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
                                         @endforeach
                                     </select>
-                                    <small class="text-muted">Pilih supplier terlebih dahulu untuk memuat data stock.</small>
+                                    <small class="text-muted">Pilih kategori terlebih dahulu untuk memuat data stock.</small>
                                 </td>
                             </tr>
                         </table>
@@ -49,7 +49,6 @@
                                         <th>No</th>
                                         <th>Barcode</th>
                                         <th>Product</th>
-                                        <th>SKU</th>
                                         <th>Satuan</th>
                                         <th>Stock Fisik</th>
                                         <th>Stock di Kartu</th>
@@ -59,16 +58,13 @@
                                 </thead>
                                 <tbody id="tableBody">
                                     <tr>
-                                        <td colspan="9" class="text-center">Silakan pilih Supplier terlebih dahulu.</td>
+                                        <td colspan="8" class="text-center">Silakan pilih Kategori terlebih dahulu.</td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
 
                         <div class="mt-3 d-flex justify-content-between">
-                            <button id="tambahBaris" class="btn btn-primary" disabled>
-                                <i class="fa fa-plus-circle"></i> Tambah Baris
-                            </button>
                             <button class="btn btn-success" id="btnSaveOpname" disabled>
                                 <i class="fa fa-save"></i> Save Stock Opname
                             </button>
@@ -97,34 +93,33 @@
 
         $(document).ready(function() {
             const params = new URLSearchParams(window.location.search);
-            const initialSupplier = params.get('supplier_id') || '';
+            const initialCategory = params.get('category_id') || '';
             const initialLokasi   = params.get('lokasi') || '';
 
             // Preselect dropdown sesuai URL
-            if (initialSupplier) $('#filterSupplier').val(initialSupplier).trigger('change.select2');
+            if (initialCategory) $('#filterCategory').val(initialCategory).trigger('change.select2');
             if (initialLokasi)   $('#filterLokasi').val(initialLokasi).trigger('change.select2');
 
             updateExportTemplateUrl();
             $('#exportLokasi').val(initialLokasi);
 
-            if (initialSupplier) {
+            if (initialCategory) {
                 loadStockData();
             } else {
-                renderEmptyState('Silakan pilih Supplier terlebih dahulu.');
+                renderEmptyState('Silakan pilih Kategori terlebih dahulu.');
             }
 
             function renderEmptyState(message) {
-                $('#tableBody').html(`<tr><td colspan="9" class="text-center">${message}</td></tr>`);
-                $('#tambahBaris').prop('disabled', true);
+                $('#tableBody').html(`<tr><td colspan="8" class="text-center">${message}</td></tr>`);
                 $('#btnSaveOpname').prop('disabled', true);
                 allStockData = [];
             }
 
             function loadStockData() {
-                const supplierId = $('#filterSupplier').val();
+                const categoryId = $('#filterCategory').val();
 
-                if (!supplierId) {
-                    renderEmptyState('Silakan pilih Supplier terlebih dahulu.');
+                if (!categoryId) {
+                    renderEmptyState('Silakan pilih Kategori terlebih dahulu.');
                     return;
                 }
 
@@ -134,11 +129,10 @@
 
                 $.get('{{ route('stock.opname.data') }}', {
                     lokasi:      lokasi,
-                    supplier_id: supplierId,
+                    category_id: categoryId,
                 }, function(data) {
                     allStockData = data.stocks;
                     renderInitialRows();
-                    $('#tambahBaris').prop('disabled', false);
                     $('#btnSaveOpname').prop('disabled', false);
                 }).fail(function() {
                     alert('Gagal memuat data stock');
@@ -151,7 +145,7 @@
                 tbody.empty();
 
                 if (allStockData.length === 0) {
-                    tbody.html('<tr><td colspan="9" class="text-center">Tidak ada data stock untuk supplier ini.</td></tr>');
+                    tbody.html('<tr><td colspan="8" class="text-center">Tidak ada data stock untuk kategori ini.</td></tr>');
                     return;
                 }
 
@@ -160,8 +154,7 @@
                 <tr>
                     <td>${index + 1}</td>
                     <td><input type="text" class="form-control sku" value="${item.product_code}" disabled /></td>
-                    <td><input type="text" class="form-control product-name" value="${item.product_name}" data-stock-id="${item.id}" data-product-id="${item.product_id}" disabled /></td>
-                    <td><input type="text" class="form-control sku" value="${item.sku}" disabled /></td>
+                    <td><input type="text" class="form-control product-name" value="${String(item.product_name).replace(/"/g, '&quot;')}" data-product-id="${item.product_id}" disabled /></td>
                     <td><input type="text" class="form-control satuan" value="${item.satuan}" disabled /></td>
                     <td><input type="number" step="0.01" class="form-control stock_fisik" value="${item.qty}" /></td>
                     <td><input type="number" class="form-control stock_dikartu" value="${item.qty}" disabled /></td>
@@ -193,23 +186,23 @@
 
             function updateExportTemplateUrl() {
                 const lokasi     = $('#filterLokasi').val();
-                const supplierId = $('#filterSupplier').val();
+                const categoryId = $('#filterCategory').val();
                 const base       = '{{ route('stock.opname.export-template') }}';
 
                 const exportParams = new URLSearchParams();
                 if (lokasi)     exportParams.append('lokasi', lokasi);
-                if (supplierId) exportParams.append('supplier_id', supplierId);
+                if (categoryId) exportParams.append('category_id', categoryId);
 
                 const query = exportParams.toString();
                 $('#btnExportTemplate').attr('href', query ? base + '?' + query : base);
             }
 
             function reloadWithParams() {
-                const supplierId = $('#filterSupplier').val();
+                const categoryId = $('#filterCategory').val();
                 const lokasi     = $('#filterLokasi').val();
 
                 const newParams = new URLSearchParams();
-                if (supplierId) newParams.append('supplier_id', supplierId);
+                if (categoryId) newParams.append('category_id', categoryId);
                 if (lokasi)     newParams.append('lokasi', lokasi);
 
                 const query = newParams.toString();
@@ -220,8 +213,8 @@
                 $('#exportTanggal').val($(this).val());
             });
 
-            // Ganti Supplier -> reload halaman
-            $('#filterSupplier').on('change', function() {
+            // Ganti Kategori -> reload halaman
+            $('#filterCategory').on('change', function() {
                 reloadWithParams();
             });
 
@@ -230,66 +223,9 @@
                 reloadWithParams();
             });
 
-            $('#tambahBaris').on('click', function(e) {
-                e.preventDefault();
-
-                if (!$('#filterSupplier').val()) {
-                    alert('Pilih Supplier terlebih dahulu.');
-                    return;
-                }
-
-                const newRow = `
-            <tr>
-                <td></td>
-                <td>
-                    <select class="form-control select-stock">
-                        <option value="">-- Pilih Stock --</option>
-                        ${allStockData.map(s => `
-                                    <option value="${s.id}"
-                                            data-product-id="${s.product_id}"
-                                            data-sku="${s.sku}"
-                                            data-satuan="${s.satuan}"
-                                            data-qty="${s.qty}">
-                                        ${s.product_name} - SKU: ${s.sku}
-                                    </option>
-                                `).join('')}
-                    </select>
-                </td>
-                <td><input type="text" class="form-control sku" disabled /></td>
-                <td><input type="text" class="form-control satuan" disabled /></td>
-                <td><input type="number" step="0.01" class="form-control stock_fisik" value="0" /></td>
-                <td><input type="number" class="form-control stock_dikartu" disabled /></td>
-                <td><input type="number" step="0.01" class="form-control selisih" disabled /></td>
-                <td><input type="text" class="form-control keterangan" /></td>
-            </tr>
-        `;
-                $('#tableBody').append(newRow);
-                updateNomorUrut();
-
-                const lastRow = $('#tableBody tr:last');
-                lastRow.find('.select-stock').on('change', function() {
-                    const selected = $(this).find(':selected');
-                    const row = $(this).closest('tr');
-                    const stockQty = parseFloat(selected.data('qty')) || 0;
-
-                    row.find('.sku').val(selected.data('sku') || '');
-                    row.find('.satuan').val(selected.data('satuan') || '');
-                    row.find('.stock_dikartu').val(stockQty);
-                    row.find('.stock_fisik').val(stockQty);
-                    row.find('.selisih').val(0);
-                });
-
-                lastRow.find('.stock_fisik').on('input', function() {
-                    const row = $(this).closest('tr');
-                    const stockFisik = parseFloat($(this).val()) || 0;
-                    const stockKartu = parseFloat(row.find('.stock_dikartu').val()) || 0;
-                    row.find('.selisih').val((stockFisik - stockKartu).toFixed(2));
-                });
-            });
-
             $('#btnSaveOpname').on('click', function() {
-                if (!$('#filterSupplier').val()) {
-                    alert('Pilih Supplier terlebih dahulu.');
+                if (!$('#filterCategory').val()) {
+                    alert('Pilih Kategori terlebih dahulu.');
                     return;
                 }
 
@@ -303,21 +239,17 @@
                 $('#tableBody tr').each(function() {
                     const row          = $(this);
                     const productInput = row.find('.product-name');
-                    const selectStock  = row.find('.select-stock');
 
-                    let stockId = productInput.data('stock-id');
-                    if (!stockId && selectStock.length) {
-                        stockId = selectStock.val();
-                    }
+                    const productId = productInput.data('product-id');
 
                     const selisih     = parseFloat(row.find('.selisih').val()) || 0;
                     const keterangan  = row.find('.keterangan').val().trim();
                     const systemQty   = parseFloat(row.find('.stock_dikartu').val()) || 0;
                     const physicalQty = parseFloat(row.find('.stock_fisik').val()) || 0;
 
-                    if (stockId && selisih !== 0) {
+                    if (productId && selisih !== 0) {
                         items.push({
-                            stock_id:     stockId,
+                            product_id:   productId,
                             selisih:      selisih,
                             system_qty:   systemQty,
                             physical_qty: physicalQty,

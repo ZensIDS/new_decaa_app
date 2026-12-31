@@ -31,7 +31,6 @@
     .pos-mode .pos-extras.is-open { display: block; }
     .pos-mode .pos-methods { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
     .pos-methods .btn { flex: 1 0 30%; min-height: 48px; }
-    .pos-mode .pos-reference { display: block; margin-bottom: 10px; }
     .pos-mode .pos-keypad { display: block; margin-top: 8px; }
     .pos-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
     .pos-quick .btn { flex: 1; min-height: 46px; }

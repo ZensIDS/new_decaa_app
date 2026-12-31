@@ -82,9 +82,9 @@
         <td class="label">Tgl Terima</td>
         <td class="colon">:</td>
         <td>{{ $pembelian->receipt_date ? \Carbon\Carbon::parse($pembelian->receipt_date)->isoFormat('DD MMMM YYYY') : '-' }}</td>
-        <td class="label">Referensi</td>
-        <td class="colon">:</td>
-        <td>{{ $tx?->payment_reference ?? '-' }}</td>
+        <td></td>
+        <td></td>
+        <td></td>
     </tr>
     @if($tx?->notes)
     <tr>
@@ -160,7 +160,6 @@
                 <th style="width:15%">Tanggal</th>
                 <th style="width:20%">Jumlah (Rp)</th>
                 <th style="width:15%">Metode</th>
-                <th style="width:18%">Referensi</th>
                 <th>Catatan</th>
             </tr>
         </thead>
@@ -173,7 +172,6 @@
                     </td>
                     <td class="tr">{{ number_format($h['amount'], 0, ',', '.') }}</td>
                     <td class="tc">{{ ucfirst(str_replace('_', ' ', $h['payment_method'] ?? '-')) }}</td>
-                    <td>{{ $h['payment_reference'] ?? '-' }}</td>
                     <td>{{ $h['notes'] ?? '-' }}</td>
                 </tr>
             @endforeach

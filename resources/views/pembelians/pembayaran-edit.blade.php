@@ -104,7 +104,6 @@
                                                             <th>Tanggal</th>
                                                             <th>Jumlah</th>
                                                             <th>Metode</th>
-                                                            <th>Referensi</th>
                                                             <th>Bukti</th>
                                                         </tr>
                                                     </thead>
@@ -118,7 +117,6 @@
                                                                 </td>
                                                                 <td>{{ ucfirst(str_replace('_', ' ', $history['payment_method'])) }}
                                                                 </td>
-                                                                <td>{{ $history['payment_reference'] ?? '-' }}</td>
                                                                 <td>
                                                                     @if (!empty($history['bukti_transfer']))
                                                                         <a href="{{ Storage::disk('public')->url($history['bukti_transfer']) }}"
@@ -133,13 +131,13 @@
                                                     <tfoot>
                                                         <tr class="fw-bold">
                                                             <td>Total Dibayar</td>
-                                                            <td colspan="4">Rp
+                                                            <td colspan="3">Rp
                                                                 {{ number_format($pembelian->pembelianTransaction->amount, 0, ',', '.') }}
                                                             </td>
                                                         </tr>
                                                         <tr class="text-danger">
                                                             <td>Sisa</td>
-                                                            <td colspan="4">Rp
+                                                            <td colspan="3">Rp
                                                                 {{ number_format($pembelian->total - $pembelian->pembelianTransaction->amount, 0, ',', '.') }}
                                                             </td>
                                                         </tr>
@@ -188,10 +186,6 @@
                                         </div>
 
                                         <div class="form-group">
-                                            <label class="form-label">No. Bukti / Referensi</label>
-                                            <input type="text" name="payment_reference" class="form-control"
-                                                id="paymentReference" value="" placeholder="Mis. TRF-0925-00123"
-                                                required @if ($pembelian->pembelianTransaction?->status === 'paid') disabled @endif />
                                             @if ($pembelian->supplier?->bank_name && $pembelian->supplier?->bank_account)
                                                 <small class="text-muted">
                                                     Rekening: {{ $pembelian->supplier->bank_name }} -
@@ -275,17 +269,6 @@
 
 @section('page-script')
     <script>
-        $('#paymentMethod').change(function() {
-            const method = $(this).val();
-            if (method === 'bank_transfer' && '{{ $pembelian->supplier?->bank_account }}') {
-                const date = new Date();
-                const ref = 'TRF-' + date.getFullYear().toString().substr(-2) +
-                    ('0' + (date.getMonth() + 1)).slice(-2) + '-' +
-                    Math.floor(Math.random() * 100000).toString().padStart(5, '0');
-                $('#paymentReference').val(ref);
-            }
-        });
-
         $('#amountInput').on('input', function() {
             let value = $(this).val().replace(/[^0-9.]/g, '');
             if (value) {

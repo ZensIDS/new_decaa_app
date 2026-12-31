@@ -94,7 +94,7 @@ class PenjualanController extends Controller
             1 => ['penjualans.created_at', null],
             2 => ['penjualans.code', null],
             3 => ['users.name', 'users'],
-            4 => ['cashier_shifts.name', 'cashier_shifts'],
+            4 => ["COALESCE(cashier_shifts.name, shift_users.name)", 'cashier_shifts'],
             6 => [$methodSql, 'payment_methods'],
             7 => [$grandSql, null],
         ];
@@ -111,7 +111,8 @@ class PenjualanController extends Controller
                 $base->leftJoin('users', 'users.id', '=', 'penjualans.customer_id');
                 break;
             case 'cashier_shifts':
-                $base->leftJoin('cashier_shifts', 'cashier_shifts.id', '=', 'penjualans.cashier_shift_id');
+                $base->leftJoin('cashier_shifts', 'cashier_shifts.id', '=', 'penjualans.cashier_shift_id')
+                    ->leftJoin('users as shift_users', fn ($join) => $join->on('shift_users.id', '=', 'penjualans.kasir_id')->where('shift_users.role', '!=', 'kasir'));
                 break;
             case 'payment_methods':
                 $base->leftJoin('payment_methods', 'payment_methods.id', '=', 'penjualans.payment_method_id');
@@ -128,7 +129,7 @@ class PenjualanController extends Controller
 
         // Relasi hanya dimuat untuk baris di halaman ini.
         $rows = Penjualan::query()
-            ->with(['customer', 'cashierShift', 'paymentMethod'])
+            ->with(['customer', 'cashierShift', 'kasir', 'paymentMethod'])
             ->withCount(['items'])
             ->whereIn('id', $pageIds)
             ->get()
@@ -157,10 +158,11 @@ class PenjualanController extends Controller
                 'tanggal'     => $p->created_at?->format('d/m/Y H:i') ?? '-',
                 'code'        => $p->code,
                 'customer'    => $p->customer?->name ?? 'Umum',
-                'shift'       => $p->cashierShift?->name ?? '-',
+                'shift'       => $p->shift_name ?? '-',
                 'item_count'  => (int) $p->items_count,
                 'metode'      => $p->paymentMethod?->name ?? $p->payment_method_name ?? 'Tunai',
                 'grand'       => (float) $grand,
+                'bayar'       => $p->payment_status ?? 'lunas',
                 'aksi_html'   => $aksi,
             ];
         });
@@ -292,6 +294,7 @@ class PenjualanController extends Controller
     private function storePlain(Request $request, CashierSaleService $sales)
     {
         $data = $request->validate([
+            'tanggal' => 'nullable|date|before_or_equal:today',
             'division_id' => 'nullable|integer',
             'customer_id' => 'nullable|exists:users,id',
             'paid_amount' => 'nullable|numeric|min:0',
@@ -310,6 +313,7 @@ class PenjualanController extends Controller
             'discount_type' => 'nullable|required_with:discount_value|in:nominal,percentage',
             'discount_value' => 'nullable|numeric|min:0',
             'use_tax' => 'nullable|boolean',
+            'use_pph' => 'nullable|boolean',
             'force_pph22' => 'nullable|boolean',
         ], ['items.required' => 'Tambahkan minimal satu barang.']);
 
@@ -401,6 +405,7 @@ class PenjualanController extends Controller
             'item_discounts.*.discount_type' => 'required|in:nominal,percentage',
             'item_discounts.*.discount_value' => 'required|numeric|min:0',
             'use_tax' => 'nullable|boolean',
+            'use_pph' => 'nullable|boolean',
             'force_pph22' => 'nullable|boolean',
         ]);
 
@@ -458,6 +463,8 @@ class PenjualanController extends Controller
             403,
             'Sesi kasir transaksi ini sudah ditutup.'
         );
+
+        $penjualan->asOfPayment(request()->integer('pembayaran') ?: null);
 
         return $this->notaView($penjualan);
     }

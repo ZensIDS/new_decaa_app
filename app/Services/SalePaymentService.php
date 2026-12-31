@@ -34,9 +34,6 @@ class SalePaymentService
 
             $method = ! empty($data['payment_method_id']) ? PaymentMethod::find($data['payment_method_id']) : null;
             $methodName = $method?->name ?? 'Tunai';
-            if (! preg_match('/tunai|cash/i', $methodName) && blank($data['reference'] ?? null)) {
-                throw new RuntimeException('Nomor referensi wajib diisi untuk pembayaran non-tunai.');
-            }
 
             $sale->payments()->create([
                 'paid_at' => $data['paid_at'],

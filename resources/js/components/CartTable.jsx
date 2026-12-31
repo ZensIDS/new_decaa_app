@@ -39,10 +39,7 @@ const CartTable = ({
     paymentMethods,
     paymentMethodId,
     setPaymentMethodId,
-    paymentReference,
-    setPaymentReference,
     paymentMethodInputRef,
-    paymentReferenceInputRef,
     paidInputRef,
     voucherInputRef,
     outletId,
@@ -73,7 +70,7 @@ const CartTable = ({
 }) => {
     const change = Math.max(0, parseIdNumber(paidAmount) - grandTotal);
     const selectedPaymentMethod = paymentMethods.find((method) => String(method.id) === String(paymentMethodId));
-    const requiresPaymentReference = Boolean(paymentMethodId) && !/tunai|cash/i.test(selectedPaymentMethod?.name || "");
+    const isNonCash = Boolean(paymentMethodId) && !/tunai|cash/i.test(selectedPaymentMethod?.name || "");
 
     const selectedCustomer = customers.find((customer) => String(customer.id) === String(customerId));
     const customerLabel = selectedCustomer?.name || "Umum";
@@ -87,7 +84,6 @@ const CartTable = ({
     const [newCustomerSaving, setNewCustomerSaving] = useState(false);
     const newCustomerNameRef = useRef(null);
     const [paymentModalOpen, setPaymentModalOpen] = useState(false);
-    const referenceInputRef = useRef(null);
 
     const [payOpen, setPayOpen] = useState(false);
     useEffect(() => { if (!cart.length) setPayOpen(false); }, [cart.length]);
@@ -97,8 +93,8 @@ const CartTable = ({
     const totalDue = Math.ceil(grandTotal);
     // Non-tunai selalu dibayar pas.
     useEffect(() => {
-        if (requiresPaymentReference) setPaidAmount(formatIdNumber(totalDue));
-    }, [requiresPaymentReference, paymentMethodId, totalDue]);
+        if (isNonCash) setPaidAmount(formatIdNumber(totalDue));
+    }, [isNonCash, paymentMethodId, totalDue]);
     const quickAmounts = [...new Set([10000, 50000, 100000].map((step) => Math.ceil(totalDue / step) * step))]
         .filter((amount) => amount > totalDue);
     const pressKey = (key) => {
@@ -108,7 +104,6 @@ const CartTable = ({
     };
     const chooseMethod = (id) => {
         setPaymentMethodId(id);
-        setPaymentReference("");
         setPaidAmount("");
     };
 
@@ -168,15 +163,6 @@ const CartTable = ({
         focus: () => {
             setCustomerModalOpen(false);
             setPaymentModalOpen(true);
-        },
-    }), []);
-
-    // Dipakai saat Process ditekan tapi Nomor Referensi masih kosong: buka popup pembayaran.
-    useImperativeHandle(paymentReferenceInputRef, () => ({
-        focus: () => {
-            setCustomerModalOpen(false);
-            setPaymentModalOpen(true);
-            window.setTimeout(() => referenceInputRef.current?.focus(), 80);
         },
     }), []);
 
@@ -288,17 +274,10 @@ const CartTable = ({
                     </button>
                 ))}
             </div>
-            {requiresPaymentReference && (
-                <div className="pos-touch pos-reference">
-                    <label htmlFor="pos-reference-input">Nomor Referensi *</label>
-                    <input id="pos-reference-input" className="form-control input-lg" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} />
-                </div>
-            )}
             <div className="row">
                 <div className="col-md-12">
                     <p className="text-muted" style={{ margin: "8px 0 0" }}>
                         Customer: <b>{customerLabel}</b> &nbsp;|&nbsp; Pembayaran: <b>{paymentLabel}</b>
-                        {requiresPaymentReference && paymentReference.trim() ? <> (Ref: {paymentReference.trim()})</> : null}
                     </p>
                 </div>
                 <div className="col-md-6">
@@ -308,7 +287,7 @@ const CartTable = ({
                             ref={paidInputRef}
                             type="text"
                             inputMode={isCoarse ? "none" : "numeric"}
-                            readOnly={isCoarse || requiresPaymentReference}
+                            readOnly={isCoarse || isNonCash}
                             autoComplete="off"
                             className="form-control"
                             style={{ height: "40px", fontSize: "16px" }}
@@ -329,7 +308,7 @@ const CartTable = ({
                     </div>
                 </div>
             </div>
-            {!requiresPaymentReference && (
+            {!isNonCash && (
                 <div className="pos-touch pos-keypad">
                     <div className="pos-quick">
                         <button type="button" className="btn btn-info" onClick={() => setPaidAmount(formatIdNumber(totalDue))}>Uang pas</button>
@@ -480,27 +459,6 @@ const CartTable = ({
                                     ...paymentMethods.map((method) => ({ value: method.id, label: method.name })),
                                 ]}
                             />
-                            {requiresPaymentReference && (
-                                <div className="form-group" style={{ marginTop: 10 }}>
-                                    <label>Nomor Referensi <span className="text-danger">*</span></label>
-                                    <input
-                                        ref={referenceInputRef}
-                                        type="text"
-                                        className="form-control"
-                                        placeholder="Nomor transaksi / referensi pembayaran"
-                                        value={paymentReference}
-                                        required
-                                        aria-required="true"
-                                        onChange={(event) => setPaymentReference(event.target.value)}
-                                        onKeyDown={(event) => {
-                                            if (event.key === "Enter") {
-                                                event.preventDefault();
-                                                if (paymentReference.trim()) closePaymentModal();
-                                            }
-                                        }}
-                                    />
-                                </div>
-                            )}
                             <button type="button" className="btn btn-primary btn-block" style={{ marginTop: 10 }} onClick={closePaymentModal}>Selesai</button>
                         </div>
                     </div>

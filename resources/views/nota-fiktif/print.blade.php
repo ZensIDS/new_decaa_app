@@ -103,7 +103,6 @@
         @else
             <tr><td>Kembali</td><td class="value">@currency($nota->kembali)</td></tr>
         @endif
-        @if ($nota->referensi)<tr class="small"><td>Ref.</td><td class="value">{{ $nota->referensi }}</td></tr>@endif
     </table>
 
     <hr>

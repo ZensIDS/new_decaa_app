@@ -64,6 +64,8 @@ class PenjualanFilter
     /** all | normal | retur */
     public string $status = 'all';
     public string $search = '';
+    /** '' = semua, lunas | belum (termasuk yang baru dibayar sebagian) */
+    public string $payment = '';
 
     public static function isOutletBound(?User $user): bool
     {
@@ -185,6 +187,9 @@ class PenjualanFilter
 
         $f->search = trim((string) $request->input('q', ''));
 
+        $payment = (string) $request->input('bayar', '');
+        $f->payment = in_array($payment, ['lunas', 'belum'], true) ? $payment : '';
+
         return $f;
     }
 
@@ -229,6 +234,12 @@ class PenjualanFilter
             $query->whereNull('penjualans.payment_method_id');
         } elseif ($this->method !== '') {
             $query->where('penjualans.payment_method_id', (int) $this->method);
+        }
+
+        if ($this->payment === 'lunas') {
+            $query->where(fn ($q) => $q->where('penjualans.payment_status', 'lunas')->orWhereNull('penjualans.payment_status'));
+        } elseif ($this->payment === 'belum') {
+            $query->where('penjualans.payment_status', '!=', 'lunas');
         }
 
         if ($this->status === 'retur') {
@@ -378,8 +389,9 @@ class PenjualanFilter
                 ->groupBy(DB::raw("CONCAT(COALESCE(outlets.name, '-'), ' / ', COALESCE(divisions.name, '-'))"));
         } elseif ($by === 'shift') {
             $q->leftJoin('cashier_shifts', 'cashier_shifts.id', '=', 'penjualans.cashier_shift_id')
-                ->selectRaw("COALESCE(cashier_shifts.name, '-') AS nama")
-                ->groupBy(DB::raw("COALESCE(cashier_shifts.name, '-')"));
+                ->leftJoin('users as shift_users', fn ($join) => $join->on('shift_users.id', '=', 'penjualans.kasir_id')->where('shift_users.role', '!=', 'kasir'))
+                ->selectRaw("COALESCE(cashier_shifts.name, shift_users.name, '-') AS nama")
+                ->groupBy(DB::raw("COALESCE(cashier_shifts.name, shift_users.name, '-')"));
         } elseif ($by === 'kasir') {
             $q->leftJoin('users', 'users.id', '=', 'penjualans.kasir_id')
                 ->selectRaw("COALESCE(users.name, '-') AS nama")

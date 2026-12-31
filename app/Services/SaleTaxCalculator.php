@@ -16,11 +16,12 @@ class SaleTaxCalculator
 
     /**
      * @param  array  $lines  [key => ['amount' => int, 'pph_type' => string, 'discount_type' => ?string, 'discount_value' => float]]
-     * @param  array  $options  discount_type, discount_value, use_tax, ppn_rate, force_pph22
+     * @param  array  $options  discount_type, discount_value, use_tax (PPN), use_pph, ppn_rate, force_pph22
      */
     public function calculate(array $lines, array $options = []): array
     {
         $useTax = (bool) ($options['use_tax'] ?? false);
+        $usePph = (bool) ($options['use_pph'] ?? false);
         $ppnRate = $useTax ? (float) ($options['ppn_rate'] ?? 0) : 0.0;
 
         foreach ($lines as &$line) {
@@ -50,7 +51,7 @@ class SaleTaxCalculator
 
         foreach ($lines as $key => &$line) {
             $type = $line['pph_type'];
-            $applies = $useTax && ($type === Category::PPH_23 || ($type === Category::PPH_22 && $applyPph22));
+            $applies = $usePph && ($type === Category::PPH_23 || ($type === Category::PPH_22 && $applyPph22));
             $line['pph_type'] = $applies ? $type : Category::PPH_NONE;
             $line['pph_rate'] = $applies ? (float) Category::PPH_RATES[$type] : 0.0;
             $line['pph_amount'] = (int) round($line['dpp'] * $line['pph_rate'] / 100);

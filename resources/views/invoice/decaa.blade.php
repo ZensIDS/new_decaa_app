@@ -70,7 +70,7 @@
                 <tr><td></td><td></td>@if ($hasDiscount)<td></td>@endif<td class="right"><b>{{ $label }}</b></td><td class="right">{{ $money($value) }}</td></tr>
             @endforeach
             <tr><td></td><td></td>@if ($hasDiscount)<td></td>@endif<td class="right"><b>TOTAL</b></td><td class="right">{{ $money($doc['total']) }}</td></tr>
-            @if ($doc['remaining'] > 0)
+            @if ($doc['remaining'] > 0 || ($doc['show_paid'] ?? false))
                 <tr><td></td><td></td>@if ($hasDiscount)<td></td>@endif<td class="right"><b>TERBAYAR</b></td><td class="right">{{ $money($doc['paid']) }}</td></tr>
                 <tr><td></td><td></td>@if ($hasDiscount)<td></td>@endif<td class="right"><b>SISA</b></td><td class="right"><b>{{ $money($doc['remaining']) }}</b></td></tr>
             @endif

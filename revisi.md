@@ -84,3 +84,21 @@
 
 - 31 Des 2026: Perbaikan tombol Proses dan Bayar tenggelam di HP (tinggi layar 100dvh, tombol Proses dikunci di bawah). Menunggu build dan tes.
 - 31 Des 2026: Header kasir HP diringkas (Cetak Ulang, Ganti shift, Kembali, Tutup kasir); Cari dan Scan berdampingan.
+
+
+## Todolist baru (31 Des 2026)
+- [x] 1. Nota fiktif: alamat dan data customer terisi otomatis seperti nota penjualan selain 58/80, tetap bisa diedit.
+- [x] 2. Opname toko: hapus supplier. Barang tampil per kategori saja, tanpa dipisah supplier atau batch pembelian.
+- [x] 3. Semua nota (penjualan dan fiktif): opsi tampilkan PPH, terpisah dari PPN.
+- [x] 4. Tanggal penjualan selain dari kasir bisa dipilih manual.
+- [x] 5. Hilangkan kode referensi di semua pembayaran.
+- [x] 6. Piutang: tombol cetak di tiap baris daftar pembayaran (nota setelah dipotong pembayaran). Tombol cetak atas khusus nota asli.
+- [x] 7. Daftar penjualan, kolom Shift: untuk penjualan selain dari kasir, isi nama kasir yang dipilih saat input.
+- [x] 8. Perbaiki filter divisi di piutang.
+- [x] 9. Daftar penjualan: filter Lunas/Belum Lunas dan label statusnya terlihat.
+
+- 31 Des 2026: Item 5 ditulis, menunggu build dan tes. Kolom referensi dihapus dari form, tampilan, dan cetakan (kasir, penjualan, piutang, retur, pembayaran pembelian, nota fiktif). Kolom database dan data lama tetap ada. Tanpa migration.
+- 31 Des 2026: Item 6 ditulis, menunggu build dan tes. Tombol cetak per baris pembayaran menampilkan posisi sampai pembayaran itu; "Cetak Nota Asli" menampilkan posisi saat transaksi (termasuk DP). Tanpa migration.
+- 31 Des 2026: Item 7 diubah: tanpa migration dan tanpa pilihan kasir. Kolom Shift memakai nama kassa (akun) untuk penjualan yang diinput selain role kasir. Menunggu tes.
+- 31 Des 2026: Item 8 ditulis: dropdown divisi piutang disamakan dengan penjualan (termasuk divisi nonaktif) dan langsung menyaring saat dipilih. Gejala awal belum dikonfirmasi, perlu dites.
+- 31 Des 2026: Item 9 ditulis: filter Status pembayaran dan kolom label Lunas/Belum Lunas di daftar penjualan. Menunggu tes.

@@ -103,7 +103,7 @@
     <table class="meta small">
         <tr><td>No. Struk</td><td>{{ $penjualan->code }}</td></tr>
         <tr><td>Tanggal</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
-        <tr><td>Kasir</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>
+        <tr><td>Kasir</td><td>{{ $penjualan->shift_name ?? 'Kasir' }}</td></tr>
         <tr><td>Jam Cetak</td><td>{{ now()->format('H:i:s') }}</td></tr>
         <tr><td>Tgl Cetak</td><td>{{ now()->format('d/m/Y') }}</td></tr>
         @if ($penjualan->customer?->name)<tr><td>Customer</td><td>{{ $penjualan->customer->name }}</td></tr>@endif
@@ -144,9 +144,9 @@
         @if ($penjualan->nota_discount_total > 0)<tr><td class="label">Diskon Tambahan</td><td class="value">-@currency($penjualan->nota_discount_total)</td></tr>@endif
         @if ($penjualan->use_tax)
             <tr><td class="label">PPN {{ $penjualan->ppn_rate + 0 }}%</td><td class="value">@currency($penjualan->ppn_amount)</td></tr>
+        @endif
             @if ($penjualan->pph22_amount > 0)<tr><td class="label">PPh 22</td><td class="value">-@currency($penjualan->pph22_amount)</td></tr>@endif
             @if ($penjualan->pph23_amount > 0)<tr><td class="label">PPh 23</td><td class="value">-@currency($penjualan->pph23_amount)</td></tr>@endif
-        @endif
         <tr class="grand-total"><td class="label">TOTAL</td><td class="value">@currency($grandTotal)</td></tr>
     </table>
 
@@ -154,13 +154,12 @@
 
     <table class="totals">
         <tr><td class="label">{{ $penjualan->paymentMethod?->name ?? $penjualan->payment_method_name ?? 'Tunai' }}</td><td class="value">@currency($paidAmount)</td></tr>
-        @if ($penjualan->remaining > 0)
+        @if ($penjualan->remaining > 0 || request()->filled('pembayaran'))
         <tr><td class="label">Terbayar</td><td class="value">@currency($paidAmount)</td></tr>
         <tr><td class="label">SISA</td><td class="value">@currency($penjualan->remaining)</td></tr>
         @else
         <tr><td class="label">Kembali</td><td class="value">@currency($changeAmount)</td></tr>
         @endif
-        @if ($penjualan->payment_reference)<tr class="small"><td class="label">Ref.</td><td class="value">{{ $penjualan->payment_reference }}</td></tr>@endif
     </table>
 
     <hr>
@@ -182,15 +181,15 @@
     <div class="no-print">
         <a href="{{ $backUrl }}">Kembali</a>
         <button type="button" class="primary" onclick="window.print(); return false;">Print {{ $paper }}mm</button>
-        <button type="button" id="bt-print" data-url="{{ route('penjualan.print', $penjualan) }}" data-paper="{{ $paper }}">Cetak ke Printer Bluetooth</button>
+        <button type="button" id="bt-print" data-url="{{ route('penjualan.print', [$penjualan, 'pembayaran' => request('pembayaran')]) }}" data-paper="{{ $paper }}">Cetak ke Printer Bluetooth</button>
         <div id="bt-connect" hidden>
             <button type="button" data-connect="serial">Hubungkan printer (Classic) &amp; cetak</button>
             <button type="button" data-connect="ble">Hubungkan printer (LE) &amp; cetak</button>
         </div>
         <p id="bt-message" role="status"></p>
         <div class="papers">
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
-            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80']) }}" class="{{ $paper === '80' ? 'active' : '' }}">Kertas 80mm</a>
+            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58', 'pembayaran' => request('pembayaran')]) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
+            <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80', 'pembayaran' => request('pembayaran')]) }}" class="{{ $paper === '80' ? 'active' : '' }}">Kertas 80mm</a>
         </div>
         <div class="tips">
             <b>Supaya pas di printer thermal:</b><br>

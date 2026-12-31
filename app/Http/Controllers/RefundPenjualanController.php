@@ -488,9 +488,6 @@ class RefundPenjualanController extends Controller
                 }
                 $paymentMethodName = $difference > 0 ? ($data['payment_method_name'] ?? 'Tunai') : null;
                 $isCashPayment = preg_match('/tunai|cash/i', (string) ($paymentMethodName ?? 'Tunai')) === 1;
-                if ($difference > 0 && ! $isCashPayment && blank($data['payment_reference'] ?? null)) {
-                    throw ValidationException::withMessages(['payment_reference' => 'Nomor referensi wajib diisi untuk pembayaran non-tunai.']);
-                }
                 $refund->update([
                     'replacement_total' => $replacementTotal, 'difference' => $difference,
                     'payment_method_name' => $paymentMethodName,

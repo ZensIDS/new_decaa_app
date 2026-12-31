@@ -41,6 +41,17 @@
     <b>Nota fiktif</b> hanya arsip dokumen: <b>tidak mengurangi stok</b>, tidak masuk penjualan, kas, maupun laporan apa pun.
 </div>
 
+<script>
+    // Pilih customer -> alamat & telp terisi otomatis, tetap bisa diedit.
+    document.addEventListener('input', function (event) {
+        if (event.target.id !== 'nf-customer-nama') return;
+        var option = Array.from(document.querySelectorAll('#nf-customers option')).find(function (o) { return o.value === event.target.value; });
+        if (!option) return;
+        document.getElementById('nf-customer-alamat').value = option.dataset.alamat || '';
+        document.getElementById('nf-customer-telp').value = option.dataset.telp || '';
+    });
+</script>
+
 <form method="POST" action="{{ $action }}" id="nf-form" autocomplete="off">
     @csrf
     @if ($method !== 'POST') @method($method) @endif
@@ -94,8 +105,8 @@
                     <div class="row">
                         <div class="col-sm-6 form-group">
                             <label>Customer</label>
-                            <input type="text" name="customer_nama" class="form-control" list="nf-customers" value="{{ old('customer_nama', $nota->customer_nama) }}" placeholder="Ketik / pilih customer">
-                            <datalist id="nf-customers">@foreach ($customers as $c)<option value="{{ $c }}">@endforeach</datalist>
+                            <input type="text" name="customer_nama" id="nf-customer-nama" class="form-control" list="nf-customers" value="{{ old('customer_nama', $nota->customer_nama) }}" placeholder="Ketik / pilih customer">
+                            <datalist id="nf-customers">@foreach ($customers as $c)<option value="{{ $c->name }}" data-alamat="{{ $c->alamat }}" data-telp="{{ $c->no_telp }}"></option>@endforeach</datalist>
                         </div>
                         <div class="col-sm-6 form-group">
                             <label>Kasir</label>
@@ -103,11 +114,11 @@
                         </div>
                         <div class="col-sm-8 form-group">
                             <label>Alamat Customer <small class="text-muted">(untuk INV A4)</small></label>
-                            <input type="text" name="customer_alamat" class="form-control" value="{{ old('customer_alamat', $nota->customer_alamat) }}">
+                            <input type="text" name="customer_alamat" id="nf-customer-alamat" class="form-control" value="{{ old('customer_alamat', $nota->customer_alamat) }}">
                         </div>
                         <div class="col-sm-4 form-group">
                             <label>Telp Customer</label>
-                            <input type="text" name="customer_telp" class="form-control" value="{{ old('customer_telp', $nota->customer_telp) }}">
+                            <input type="text" name="customer_telp" id="nf-customer-telp" class="form-control" value="{{ old('customer_telp', $nota->customer_telp) }}">
                         </div>
                         <div class="col-sm-6 form-group">
                             <label>Sales Person <small class="text-muted">(INV Arjuna)</small></label>
@@ -121,10 +132,6 @@
                             <label>Metode Pembayaran</label>
                             <input type="text" name="metode_bayar" class="form-control" list="nf-payments" value="{{ old('metode_bayar', $nota->metode_bayar) }}" placeholder="Tunai / Transfer / dll">
                             <datalist id="nf-payments"><option value="Tunai">@foreach ($payments as $p)<option value="{{ $p }}">@endforeach</datalist>
-                        </div>
-                        <div class="col-sm-6 form-group">
-                            <label>No. Referensi <small class="text-muted">(opsional)</small></label>
-                            <input type="text" name="referensi" class="form-control" value="{{ old('referensi', $nota->referensi) }}">
                         </div>
                         <div class="col-sm-12 form-group">
                             <label>Catatan internal <small class="text-muted">(tidak dicetak)</small></label>
@@ -145,7 +152,8 @@
         <div class="box-body">
             <div class="form-group">
                 <label class="checkbox-inline"><input type="checkbox" name="use_discount" id="nf-use-discount" value="1" {{ $useDiscount ? 'checked' : '' }}> Diskon</label>
-                <label class="checkbox-inline"><input type="checkbox" name="use_tax" id="nf-use-tax" value="1" {{ $useTax ? 'checked' : '' }}> Pajak (PPN {{ $ppnRate + 0 }}% &amp; PPh)</label>
+                <label class="checkbox-inline"><input type="checkbox" name="use_tax" id="nf-use-tax" value="1" {{ $useTax ? 'checked' : '' }}> PPN {{ $ppnRate + 0 }}%</label>
+                <label class="checkbox-inline"><input type="checkbox" name="use_pph" id="nf-use-pph" value="1" {{ old('use_pph', $nota->use_pph) ? 'checked' : '' }}> PPh</label>
                 <label class="checkbox-inline" id="nf-force-wrap"><input type="checkbox" name="force_pph22" id="nf-force-pph22" value="1" {{ old('force_pph22', $nota->force_pph22) ? 'checked' : '' }}> Tetap hitung PPh 22 walau di bawah Rp{{ number_format($pph22Min, 0, ',', '.') }}</label>
             </div>
             <div class="row" style="margin-bottom:10px">
@@ -289,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function recalc() {
-        var useDiscount = byId('nf-use-discount').checked, useTax = byId('nf-use-tax').checked;
+        var useDiscount = byId('nf-use-discount').checked, useTax = byId('nf-use-tax').checked, usePph = byId('nf-use-pph').checked;
         var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
         var lines = rows.map(function (tr) {
             var amount = Math.round(num(tr.querySelector('.nf-qty').value) * money(tr.querySelector('.nf-harga').value));
@@ -305,7 +313,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var dpp = afterSum - nota, pph22Dpp = 0, pph22 = 0, pph23 = 0;
         lines.forEach(function (l) { if (l.type === 'pph22') pph22Dpp += l.dpp; });
         var apply22 = pph22Dpp > pph22Min || byId('nf-force-pph22').checked;
-        if (useTax) {
+        if (usePph) {
             lines.forEach(function (l) {
                 if (l.type === 'pph22' && apply22) pph22 += Math.round(l.dpp * 1.5 / 100);
                 if (l.type === 'pph23') pph23 += Math.round(l.dpp * 2 / 100);
@@ -315,8 +323,8 @@ document.addEventListener('DOMContentLoaded', function () {
         total = dpp + ppn - pph22 - pph23;
 
         document.querySelectorAll('.nf-discount-only').forEach(function (el) { el.style.display = useDiscount ? '' : 'none'; });
-        document.querySelectorAll('.nf-tax-only').forEach(function (el) { el.style.display = useTax ? '' : 'none'; });
-        byId('nf-force-wrap').style.display = useTax && pph22Dpp > 0 && pph22Dpp <= pph22Min ? '' : 'none';
+        document.querySelectorAll('.nf-tax-only').forEach(function (el) { el.style.display = useTax || usePph ? '' : 'none'; });
+        byId('nf-force-wrap').style.display = usePph && pph22Dpp > 0 && pph22Dpp <= pph22Min ? '' : 'none';
 
         byId('nf-subtotal').textContent = fmt(afterSum);
         byId('nf-discount').textContent = '-' + fmt(nota);
@@ -392,7 +400,7 @@ document.addEventListener('DOMContentLoaded', function () {
         recalc();
     });
     byId('nf-discount-type').addEventListener('change', function () { byId('nf-discount-value').value = ''; recalc(); });
-    ['nf-use-discount', 'nf-use-tax', 'nf-force-pph22'].forEach(function (id) { byId(id).addEventListener('change', recalc); });
+    ['nf-use-discount', 'nf-use-tax', 'nf-use-pph', 'nf-force-pph22'].forEach(function (id) { byId(id).addEventListener('change', recalc); });
     ['nf-discount-value', 'nf-bayar'].forEach(function (id) { byId(id).addEventListener('input', recalc); });
     byId('nf-pay-full').addEventListener('click', function () { byId('nf-bayar').value = fmt(total); recalc(); });
 

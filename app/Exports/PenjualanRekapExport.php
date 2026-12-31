@@ -149,7 +149,7 @@ class PenjualanRekapExport implements WithMultipleSheets
                         $p->outlet?->name ?? '-',
                         $p->division?->name ?? '-',
                         $p->kasir?->name ?? '-',
-                        $p->cashierShift?->name ?? '-',
+                        $p->shift_name ?? '-',
                         $p->items_count,
                         $p->paymentMethod?->name ?? $p->payment_method_name ?? 'Tunai',
                         ...array_values(SaleFinanceReport::sale($p)),

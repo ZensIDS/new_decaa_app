@@ -43,6 +43,10 @@
 
                 <div class="row">
                     <div class="col-md-4 form-group">
+                        <label>Tanggal</label>
+                        <input type="date" name="tanggal" class="form-control" value="{{ old('tanggal', date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" required>
+                    </div>
+                    <div class="col-md-4 form-group">
                         <label>Jenis nota</label>
                         <select name="nota_type" class="form-control">
                             @foreach (\App\Services\NotaNumberService::TYPES as $value => $label)
@@ -62,7 +66,8 @@
 
                 <div class="form-group">
                     <label class="checkbox-inline"><input type="checkbox" name="use_discount" id="use-discount" value="1" {{ old('use_discount') ? 'checked' : '' }}> Diskon</label>
-                    <label class="checkbox-inline"><input type="checkbox" name="use_tax" id="use-tax" value="1" {{ old('use_tax') ? 'checked' : '' }}> Pajak (PPN {{ $ppnRate }}% &amp; PPh)</label>
+                    <label class="checkbox-inline"><input type="checkbox" name="use_tax" id="use-tax" value="1" {{ old('use_tax') ? 'checked' : '' }}> PPN {{ $ppnRate }}%</label>
+                    <label class="checkbox-inline"><input type="checkbox" name="use_pph" id="use-pph" value="1" {{ old('use_pph') ? 'checked' : '' }}> PPh</label>
                     <label class="checkbox-inline tax-only" id="force-wrap"><input type="checkbox" name="force_pph22" id="force-pph22" value="1" {{ old('force_pph22') ? 'checked' : '' }}> Tetap hitung PPh 22 walau di bawah Rp{{ number_format($pph22Min, 0, ',', '.') }}</label>
                 </div>
 
@@ -114,10 +119,6 @@
                                 <option value="{{ $method->id }}" {{ (int) old('payment_method_id') === $method->id ? 'selected' : '' }}>{{ $method->name }}</option>
                             @endforeach
                         </select>
-                    </div>
-                    <div class="col-md-3 form-group">
-                        <label>Referensi</label>
-                        <input type="text" name="payment_reference" class="form-control" value="{{ old('payment_reference') }}">
                     </div>
                     <div class="col-md-3 form-group">
                         <label>Jatuh tempo (opsional)</label>
@@ -175,9 +176,9 @@ $(function () {
     }
 
     function recalc() {
-        var useDiscount = $('#use-discount').prop('checked'), useTax = $('#use-tax').prop('checked');
+        var useDiscount = $('#use-discount').prop('checked'), useTax = $('#use-tax').prop('checked'), usePph = $('#use-pph').prop('checked');
         $('.discount-only').toggle(useDiscount);
-        $('.tax-only').toggle(useTax);
+        $('.tax-only').toggle(useTax || usePph);
 
         var subtotal = 0, lines = [];
         $('#items tr').each(function () {
@@ -195,14 +196,14 @@ $(function () {
         var dpp = afterSum - nota, pph22Dpp = 0, pph22 = 0, pph23 = 0;
         lines.forEach(function (l) { if (l.type === 'pph22') pph22Dpp += l.dpp; });
         var apply22 = pph22Dpp > pph22Min || $('#force-pph22').prop('checked');
-        if (useTax) {
+        if (usePph) {
             lines.forEach(function (l) {
                 if (l.type === 'pph22' && apply22) pph22 += Math.round(l.dpp * 1.5 / 100);
                 if (l.type === 'pph23') pph23 += Math.round(l.dpp * 2 / 100);
             });
         }
         var ppn = useTax ? Math.round(dpp * ppnRate / 100) : 0;
-        $('#force-wrap').toggle(useTax && pph22Dpp > 0 && pph22Dpp <= pph22Min);
+        $('#force-wrap').toggle(usePph && pph22Dpp > 0 && pph22Dpp <= pph22Min);
         total = dpp + ppn - pph22 - pph23;
 
         // Diskon barang sudah masuk di jumlah tiap baris.
@@ -266,7 +267,7 @@ $(function () {
     });
     // Ganti Rp/% mengosongkan nilai agar angka lama tidak salah arti.
     $('#nota-type').on('change', function () { $('#nota-value').val(''); recalc(); });
-    $('#use-discount, #use-tax, #force-pph22').on('change', recalc);
+    $('#use-discount, #use-tax, #use-pph, #force-pph22').on('change', recalc);
     $('#nota-value').on('input', recalc);
     $('#items').on('change', '.disc-type', function () { $(this).closest('tr').find('.disc-value').val(''); recalc(); }).on('input', '.qty, .disc-value', recalc).on('click', '.remove', function () { $(this).closest('tr').remove(); recalc(); });
     $('#outlet').on('change', function () { $('#items, #results').empty(); recalc(); loadDivisions(); });

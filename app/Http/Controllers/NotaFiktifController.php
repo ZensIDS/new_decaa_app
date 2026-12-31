@@ -180,7 +180,7 @@ class NotaFiktifController extends Controller
             'ppnRate' => AppSetting::ppnRate(),
             'pph22Min' => SaleTaxCalculator::PPH22_MIN_DPP,
             'outlets' => Outlet::orderBy('name')->get(['id', 'name', 'alamat', 'footer']),
-            'customers' => User::where('role', 'customer')->orderBy('name')->limit(1000)->pluck('name'),
+            'customers' => User::where('role', 'customer')->orderBy('name')->limit(1000)->get(['name', 'alamat', 'no_telp']),
             'payments' => PaymentMethod::orderBy('name')->pluck('name'),
         ];
     }
@@ -200,9 +200,9 @@ class NotaFiktifController extends Controller
             'customer_nama' => ['nullable', 'string', 'max:255'],
             'kasir_nama' => ['nullable', 'string', 'max:255'],
             'metode_bayar' => ['nullable', 'string', 'max:255'],
-            'referensi' => ['nullable', 'string', 'max:255'],
             'use_discount' => ['nullable', 'boolean'],
             'use_tax' => ['nullable', 'boolean'],
+            'use_pph' => ['nullable', 'boolean'],
             'force_pph22' => ['nullable', 'boolean'],
             'discount_type' => ['nullable', 'in:nominal,percentage'],
             'discount_value' => ['nullable', 'numeric', 'min:0'],
@@ -237,6 +237,7 @@ class NotaFiktifController extends Controller
     {
         $useDiscount = ! empty($data['use_discount']);
         $useTax = ! empty($data['use_tax']);
+        $usePph = ! empty($data['use_pph']);
         $rows = array_values($data['items']);
 
         // PPh barang dari master mengikuti kategorinya; barang manual memakai pilihan di form.
@@ -261,6 +262,7 @@ class NotaFiktifController extends Controller
             'discount_type' => $useDiscount ? ($data['discount_type'] ?? null) : null,
             'discount_value' => $useDiscount ? (float) ($data['discount_value'] ?? 0) : 0,
             'use_tax' => $useTax,
+            'use_pph' => $usePph,
             'ppn_rate' => AppSetting::ppnRate(),
             'force_pph22' => ! empty($data['force_pph22']),
         ]);
@@ -297,10 +299,10 @@ class NotaFiktifController extends Controller
             'customer_nama' => $data['customer_nama'] ?? null,
             'kasir_nama' => $data['kasir_nama'] ?? null,
             'metode_bayar' => $data['metode_bayar'] ?? null,
-            'referensi' => $data['referensi'] ?? null,
             'subtotal' => array_sum(array_column($lines, 'amount')),
             'use_discount' => $useDiscount,
             'use_tax' => $useTax,
+            'use_pph' => $usePph,
             'force_pph22' => ! empty($data['force_pph22']),
             'discount_type' => $useDiscount ? ($data['discount_type'] ?? null) : null,
             'discount_value' => $useDiscount ? (float) ($data['discount_value'] ?? 0) : 0,

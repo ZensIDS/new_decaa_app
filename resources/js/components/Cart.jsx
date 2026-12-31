@@ -69,7 +69,6 @@ const Cart = () => {
     const [customerId, setCustomerId] = useState("");
     const [paymentMethods, setPaymentMethods] = useState([]);
     const [paymentMethodId, setPaymentMethodId] = useState("");
-    const [paymentReference, setPaymentReference] = useState("");
     const [appliedVouchers, setAppliedVouchers] = useState([]);
     const [appliedPromotions, setAppliedPromotions] = useState([]);
     const [adjustment, setAdjustment] = useState(emptyAdjustment);
@@ -115,7 +114,6 @@ const Cart = () => {
     const paidRef = useRef(null);
     const customerRef = useRef(null);
     const paymentMethodRef = useRef(null);
-    const paymentReferenceRef = useRef(null);
     const cartTableRef = useRef(null);
     const promotionTableRef = useRef(null);
     const productsRequestRef = useRef(null);
@@ -450,7 +448,6 @@ const Cart = () => {
         setAdjustment(emptyAdjustment);
         setCustomerId(defaultCustomerIdRef.current);
         setPaymentMethodId("");
-        setPaymentReference("");
         setPaidAmount("");
         setSalesPerson("");
         setShippedVia("");
@@ -474,7 +471,6 @@ const Cart = () => {
             shipped_via: shippedVia.trim() || null,
             payment_method_id: paymentMethodId || null,
             payment_method_name: method?.name || "Tunai",
-            payment_reference: cash ? null : paymentReference.trim() || null,
             voucher_codes: appliedVouchers.map((voucher) => voucher.code),
             use_discount: adjustment.useDiscount,
             discount_type: adjustment.notaType,
@@ -487,6 +483,7 @@ const Cart = () => {
                     discount_value: Number(adjustment.items[item.id].value),
                 })),
             use_tax: adjustment.useTax,
+            use_pph: adjustment.usePph,
             force_pph22: adjustment.forcePph22,
             promotion_codes: appliedPromotions.map((promotion) => promotion.code),
         };
@@ -527,12 +524,6 @@ const Cart = () => {
         if (paidValue < grandTotal) {
             setErrorMessage("Uang Diterima (F9) kurang dari Grand Total.");
             paidRef.current?.focus();
-            return;
-        }
-
-        if (!isCash && !paymentReference.trim()) {
-            setErrorMessage("Nomor Referensi wajib diisi untuk metode pembayaran ini.");
-            paymentReferenceRef.current?.focus();
             return;
         }
 
@@ -669,7 +660,7 @@ const Cart = () => {
         };
         window.addEventListener("keydown", shortcut);
         return () => window.removeEventListener("keydown", shortcut);
-    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search, adjustment, notaType, salesPerson, shippedVia]);
+    }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentMethodId, isSubmitting, completedSale, search, adjustment, notaType, salesPerson, shippedVia]);
 
     const notaControls = (
         <div className="pos-nota-bar" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", border: "1px solid #ddd", borderTop: 0, flexWrap: "wrap" }}>
@@ -825,10 +816,7 @@ const Cart = () => {
                         paymentMethods={paymentMethods}
                         paymentMethodId={paymentMethodId}
                         setPaymentMethodId={setPaymentMethodId}
-                        paymentReference={paymentReference}
-                        setPaymentReference={setPaymentReference}
                         paymentMethodInputRef={paymentMethodRef}
-                        paymentReferenceInputRef={paymentReferenceRef}
                         paidInputRef={paidRef}
                         voucherInputRef={voucherRef}
                         outletId={outlet.id}

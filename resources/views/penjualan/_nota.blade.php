@@ -6,7 +6,7 @@
     <div class="box-header with-border">
         <h3 class="box-title">Nota: {{ $penjualan->code }} — {{ $types[$penjualan->nota_type] ?? 'Belum ditentukan' }}</h3>
         <div class="box-tools">
-            <a href="{{ route('penjualan.print', $penjualan->id) }}" class="btn btn-sm btn-warning"><i class="fa fa-print"></i> Cetak</a>
+            <a href="{{ route('penjualan.print', $penjualan->id) }}" class="btn btn-sm btn-warning"><i class="fa fa-print"></i> Cetak Nota Asli</a>
         </div>
     </div>
     <div class="box-body">

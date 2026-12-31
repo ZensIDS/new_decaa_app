@@ -34,6 +34,8 @@ class InvoiceData
         }
         if ($sale->use_tax) {
             $rows['PPN'] = (float) $sale->ppn_amount;
+        }
+        if ($sale->use_pph) {
             foreach (['PPh 22' => $sale->pph22_amount, 'PPh 23' => $sale->pph23_amount] as $label => $value) {
                 if ($value > 0) {
                     $rows[$label] = -(float) $value;
@@ -61,6 +63,8 @@ class InvoiceData
             'total' => (float) $sale->grand_total,
             'paid' => (float) $sale->paid_amount,
             'remaining' => $remaining,
+            // Cetak per baris pembayaran tetap menampilkan Terbayar & Sisa walau sudah lunas.
+            'show_paid' => request()->filled('pembayaran'),
         ];
     }
 

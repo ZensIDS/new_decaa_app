@@ -39,6 +39,7 @@ class Penjualan extends Model
         'payment_status',
         'due_date',
         'use_tax',
+        'use_pph',
         'nota_discount_type',
         'nota_discount_value',
         'item_discount_total',
@@ -60,6 +61,7 @@ class Penjualan extends Model
         'paid_amount' => 'float',
         'change_amount' => 'float',
         'use_tax' => 'boolean',
+        'use_pph' => 'boolean',
         'nota_discount_value' => 'float',
         'item_discount_total' => 'float',
         'nota_discount_total' => 'float',
@@ -93,6 +95,13 @@ class Penjualan extends Model
     public function cashierSession()
     {
         return $this->belongsTo(CashierSession::class, 'cashier_session_id');
+    }
+
+    /** Kolom Shift: nama kasir shift, atau nama kassa (akun) bila diinput oleh selain role kasir. */
+    public function getShiftNameAttribute(): ?string
+    {
+        return $this->cashierShift?->name
+            ?? ($this->kasir && $this->kasir->role !== 'kasir' ? $this->kasir->name : null);
     }
 
     public function cashierShift()
@@ -183,6 +192,38 @@ class Penjualan extends Model
     public function payments()
     {
         return $this->hasMany(PenjualanPayment::class);
+    }
+
+    /**
+     * Posisi bayar untuk cetak nota; hanya di memori, jangan disimpan.
+     * Tanpa $paymentId = nota asli (saat transaksi, termasuk DP).
+     * Dengan $paymentId = setelah dipotong pembayaran sampai baris tersebut.
+     */
+    public function asOfPayment(?int $paymentId = null): self
+    {
+        $payments = $this->payments()->orderBy('paid_at')->orderBy('id')->get();
+
+        if ($paymentId) {
+            $index = $payments->search(fn ($payment) => $payment->id === $paymentId);
+            abort_if($index === false, 404);
+            $later = $payments->slice($index + 1);
+        } else {
+            // DP dibuat bersamaan dengan notanya (nomor nota pertama), sisanya pelunasan susulan.
+            $savedAt = NotaNumber::where('penjualan_id', $this->id)->orderBy('id')->first()?->created_at ?? $this->created_at;
+            $first = $payments->sortBy('id')->first();
+            $downPayment = $first && $first->created_at <= $savedAt->copy()->addSeconds(5) ? $first->id : null;
+            $later = $payments->reject(fn ($payment) => $payment->id === $downPayment);
+        }
+
+        if ($later->isNotEmpty()) {
+            $this->paid_amount = max(0, (float) $this->paid_amount - (float) $later->sum('amount'));
+            $this->change_amount = 0;
+            $this->payment_status = $this->paid_amount >= (float) $this->grand_total
+                ? 'lunas'
+                : ($this->paid_amount > 0 ? 'sebagian' : 'belum');
+        }
+
+        return $this;
     }
 
     /** Sisa piutang; 0 untuk nota lunas. */

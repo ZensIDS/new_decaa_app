@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Division;
 use App\Models\Penjualan;
+use App\Support\DivisionScope;
 use App\Services\SalePaymentService;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
@@ -54,14 +54,12 @@ class PiutangController extends Controller
         $total = (float) (clone $query)->selectRaw('COALESCE(SUM(grand_total - COALESCE(paid_amount, 0)), 0) as sisa')->value('sisa');
 
         return view('piutang.index', [
-            'sales' => $query->with(['outlet', 'division', 'customer'])->oldest()->paginate(50)->withQueryString(),
+            'sales' => $query->with(['outlet', 'division' => fn ($q) => $q->withTrashed(), 'customer'])->latest()->orderByDesc('id')->paginate(50)->withQueryString(),
             'total' => $total,
             'customers' => $customers,
             'outlets' => OutletAccess::outlets(),
-            'divisions' => Division::with('outlet')
-                ->when($outletId, fn ($q) => $q->where('outlet_id', $outletId))
-                ->when($divisionIds !== null, fn ($q) => $q->whereIn('id', $divisionIds))
-                ->orderBy('name')->get(),
+            // Sama dengan halaman penjualan: divisi nonaktif/terhapus tetap bisa disaring.
+            'divisions' => DivisionScope::options($outletId),
             'ages' => array_keys(self::AGES),
             'bound' => $bound,
         ]);

@@ -117,10 +117,6 @@
                                         <option value="Tunai">Tunai</option><option value="Transfer">Transfer</option><option value="QRIS">QRIS</option><option value="Debit">Debit</option>
                                     </select>
                                 </div>
-                                <div class="form-group" id="paymentReferenceBox" style="display:none">
-                                    <label for="payment_reference">Nomor referensi <small>(non-tunai)</small></label>
-                                    <input type="text" name="payment_reference" id="payment_reference" class="form-control" maxlength="150">
-                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="notes">Catatan <small>(opsional)</small></label>
@@ -200,8 +196,6 @@
             const paymentBox = document.getElementById('paymentBox');
             const differencePaid = document.getElementById('difference_paid');
             const paymentMethod = document.getElementById('payment_method_name');
-            const paymentReferenceBox = document.getElementById('paymentReferenceBox');
-            const paymentReference = document.getElementById('payment_reference');
             const submitButton = document.getElementById('submitButton');
             const form = document.getElementById('returnForm');
             const formError = document.getElementById('formError');
@@ -271,10 +265,6 @@
                 document.getElementById('differenceText').textContent = difference ? money(difference) : 'Tidak ada selisih';
                 paymentBox.style.display = difference > 0 ? '' : 'none';
                 differencePaid.value = window.formatIdNumber ? window.formatIdNumber(difference) : String(difference);
-                const isCash = /tunai|cash/i.test(paymentMethod.value);
-                paymentReferenceBox.style.display = difference > 0 && !isCash ? '' : 'none';
-                paymentReference.required = difference > 0 && !isCash;
-                if (isCash) paymentReference.value = '';
                 submitButton.disabled = !state.returns.length || !state.replacements.length || replacement < returned;
                 updateInputs();
             };

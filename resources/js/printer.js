@@ -130,7 +130,8 @@ export const testPrint = (paper) => printHtml(`<div>TES CETAK</div><div>Kertas $
 
 export async function printReceipt(printUrl, paper) {
     const url = new URL(printUrl, window.location.origin);
-    const response = await fetch(`${url.pathname}?paper=${paper}`, { credentials: "same-origin" });
+    url.searchParams.set("paper", paper);
+    const response = await fetch(url.pathname + url.search, { credentials: "same-origin" });
     if (!response.ok) throw new Error("Struk tidak dapat dimuat.");
     await printHtml(await response.text(), paper);
 }

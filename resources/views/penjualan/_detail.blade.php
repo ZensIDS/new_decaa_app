@@ -54,9 +54,6 @@
             <div class="text-muted" style="font-size:12px;line-height:1.6">
                 Customer: <b>{{ $penjualan->customer?->name ?? 'Umum' }}</b><br>
                 Metode: <b>{{ $penjualan->paymentMethod?->name ?? $penjualan->payment_method_name ?? 'Tunai' }}</b>
-                @if ($penjualan->payment_reference)
-                    &middot; Ref: <b>{{ $penjualan->payment_reference }}</b>
-                @endif
                 <br>
                 Kasir: <b>{{ $penjualan->kasir?->name ?? '-' }}</b>
                 @if ($penjualan->cashierShift?->name)
