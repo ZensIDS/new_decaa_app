@@ -133,13 +133,13 @@ Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->g
     Route::resource('/outlet-prices', App\Http\Controllers\OutletPriceController::class)->except(['show']);
     Route::get('/outlet-prices/products/search', [App\Http\Controllers\OutletPriceController::class, 'searchProducts'])->name('outlet-prices.products.search');
     Route::get('/outlet-prices/preview-hpp', [App\Http\Controllers\OutletPriceController::class, 'previewHpp'])->name('outlet-prices.preview-hpp');
-    Route::resource('/outlet-purchases', App\Http\Controllers\OutletPurchaseController::class)->only(['index', 'create', 'store', 'show']);
-    Route::get('/owner-stock-kartu', [App\Http\Controllers\OwnerStockController::class, 'kartu'])->name('owner-stocks.kartu');
-    Route::get('/owner-stock-kartu/data', [App\Http\Controllers\OwnerStockController::class, 'getKartuData'])->name('owner-stocks.kartu.data');
-    Route::get('/owner-stock-kartu/search', [App\Http\Controllers\OwnerStockController::class, 'searchKartuProducts'])->name('owner-stocks.kartu.search');
-    Route::get('/owner-stock-opname', [App\Http\Controllers\OwnerStockController::class, 'opname'])->name('owner-stock-opname');
-    Route::get('/owner-stock-opname/data', [App\Http\Controllers\OwnerStockController::class, 'getOpnameData'])->name('owner-stock-opname.data');
-    Route::post('/owner-stock-opname/save', [App\Http\Controllers\OwnerStockController::class, 'saveOpname'])->name('owner-stock-opname.save');
+    Route::resource('/outlet-purchases', App\Http\Controllers\OutletPurchaseController::class)->only(['index', 'create', 'store', 'show'])->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('/owner-stock-kartu', [App\Http\Controllers\OwnerStockController::class, 'kartu'])->name('owner-stocks.kartu')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('/owner-stock-kartu/data', [App\Http\Controllers\OwnerStockController::class, 'getKartuData'])->name('owner-stocks.kartu.data')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('/owner-stock-kartu/search', [App\Http\Controllers\OwnerStockController::class, 'searchKartuProducts'])->name('owner-stocks.kartu.search')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('/owner-stock-opname', [App\Http\Controllers\OwnerStockController::class, 'opname'])->name('owner-stock-opname')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('/owner-stock-opname/data', [App\Http\Controllers\OwnerStockController::class, 'getOpnameData'])->name('owner-stock-opname.data')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::post('/owner-stock-opname/save', [App\Http\Controllers\OwnerStockController::class, 'saveOpname'])->name('owner-stock-opname.save')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('/voucher/lookup', [VoucherController::class, 'lookup'])->name('voucher.lookup');
     Route::get('/voucher/options', [VoucherController::class, 'options'])->name('voucher.options');
     Route::get('/campaign/create', [CampaignController::class, 'create'])->name('campaign.create');
@@ -200,25 +200,25 @@ Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->g
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
     Route::get('/laporan/outlet', [LaporanController::class, 'indexOutlet'])->name('laporan.outlet.index');
 
-    Route::get('/laporan/outlet/minimal-stock', [LaporanController::class, 'exportOutletMinimalStock'])->name('laporan.outlet.minimal-stock');
+    Route::get('/laporan/outlet/minimal-stock', [LaporanController::class, 'exportOutletMinimalStock'])->name('laporan.outlet.minimal-stock')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('/laporan/outlet/penjualan', [LaporanController::class, 'exportOutletPenjualan'])->name('laporan.outlet.penjualan');
     Route::get('/laporan/outlet/piutang', [LaporanController::class, 'exportOutletPiutang'])->name('laporan.outlet.piutang');
     Route::get('/laporan/outlet/rafaksi', [LaporanController::class, 'exportOutletRafaksi'])->name('laporan.outlet.rafaksi');
     Route::get('/laporan/outlet/retur', [LaporanController::class, 'exportOutletRetur'])->name('laporan.outlet.retur');
-    Route::get('/laporan/outlet/all-stock', [LaporanController::class, 'exportOutletAllStock'])->name('laporan.outlet.all-stock');
+    Route::get('/laporan/outlet/all-stock', [LaporanController::class, 'exportOutletAllStock'])->name('laporan.outlet.all-stock')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('/laporan/pembelian/{id?}', [LaporanController::class, 'exportPembelian'])->name('laporan.pembelian');
     Route::get('/laporan/pickinglist/{id?}', [LaporanController::class, 'exportPickingList'])->name('laporan.pickinglist');
     Route::get('/laporan/request-order/{id?}', [LaporanController::class, 'exportRequestOrder'])->name('laporan.request-order');
     Route::get('/laporan/delivery-order/{id?}', [LaporanController::class, 'exportDeliveryOrder'])->name('laporan.delivery-order');
-    Route::get('/laporan/kartu-stok/{id?}', [LaporanController::class, 'exportKartuStok'])->name('laporan.kartu-stok');
-    Route::get('/laporan/stock-opname', [LaporanController::class, 'exportStockOpname'])->name('laporan.stock-opname');
+    Route::get('/laporan/kartu-stok/{id?}', [LaporanController::class, 'exportKartuStok'])->name('laporan.kartu-stok')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('/laporan/stock-opname', [LaporanController::class, 'exportStockOpname'])->name('laporan.stock-opname')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('/laporan/penerimaan/{pembelian}/{type?}', [LaporanController::class, 'exportPenerimaan'])->name('laporan.penerimaan');
 
     Route::get('/laporan/pembelian-supplier', [LaporanController::class, 'exportPembelianSupplier'])->name('laporan.pembelian-supplier');
     Route::get('/laporan/penjualan', [LaporanController::class, 'exportPenjualan'])->name('laporan.penjualan');
     Route::get('/laporan/penjualan-kasir', [LaporanController::class, 'exportPenjualanKasir'])->name('laporan.penjualan-kasir');
     Route::get('/laporan/penjualan-supplier', [LaporanController::class, 'exportPenjualanSupplier'])->name('laporan.penjualan-supplier');
-    Route::get('/laporan/stock', [LaporanController::class, 'exportStock'])->name('laporan.stock');
+    Route::get('/laporan/stock', [LaporanController::class, 'exportStock'])->name('laporan.stock')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('/laporan/pengeluaran', [LaporanController::class, 'exportPengeluaran'])->name('laporan.pengeluaran');
     Route::get('/laporan/labarugi', [LaporanController::class, 'exportLabaRugi'])->name('laporan.labarugi');
 
@@ -262,11 +262,11 @@ Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->g
     Route::post('delivery-orders/{deliveryOrder}/receive', [App\Http\Controllers\DeliveryOrderController::class, 'receive'])->name('delivery-orders.receive');
 
     // Owner Stocks
-    Route::get('owner-stocks', [App\Http\Controllers\OwnerStockController::class, 'index'])->name('owner-stocks.index');
-    Route::get('owner-stocks/data', [App\Http\Controllers\OwnerStockController::class, 'getIndexData'])->name('owner-stocks.index.data');
-    Route::get('owner-stocks/history', [App\Http\Controllers\OwnerStockController::class, 'history'])->name('owner-stocks.history');
+    Route::get('owner-stocks', [App\Http\Controllers\OwnerStockController::class, 'index'])->name('owner-stocks.index')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('owner-stocks/data', [App\Http\Controllers\OwnerStockController::class, 'getIndexData'])->name('owner-stocks.index.data')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('owner-stocks/history', [App\Http\Controllers\OwnerStockController::class, 'history'])->name('owner-stocks.history')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('stocks/data', [StockController::class, 'getIndexData'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stocks.index.data');
-    Route::get('owner-stocks/{owner}', [App\Http\Controllers\OwnerStockController::class, 'show'])->name('owner-stocks.show');
+    Route::get('owner-stocks/{owner}', [App\Http\Controllers\OwnerStockController::class, 'show'])->name('owner-stocks.show')->middleware('role:superadmin|manager|staff-manager|supervisor');
 
     Route::get('/product/{product}/price-history', [App\Http\Controllers\ProductController::class, 'priceHistory'])->name('product.price-history');
     Route::get('/stock/{stock}/history', [App\Http\Controllers\StockController::class, 'history'])->middleware('role:superadmin|manager|staff-manager|supervisor')->name('stock.history');
@@ -305,10 +305,10 @@ Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->g
     // Laporan PDF & Excel
     Route::get('laporan/pdf/po', [LaporanController::class, 'pdfPO'])->name('laporan.pdf.po');
     Route::get('laporan/pdf/pr', [LaporanController::class, 'pdfPR'])->name('laporan.pdf.pr');
-    Route::get('laporan/pdf/barang-masuk', [LaporanController::class, 'pdfBarangMasuk'])->name('laporan.pdf.barang-masuk');
-    Route::get('laporan/pdf/barang-keluar', [LaporanController::class, 'pdfBarangKeluar'])->name('laporan.pdf.barang-keluar');
-    Route::get('laporan/pdf/stok', [LaporanController::class, 'pdfStok'])->name('laporan.pdf.stok');
-    Route::get('laporan/pdf/kartu-stok/{id}', [LaporanController::class, 'pdfKartuStok'])->name('laporan.pdf.kartu-stok');
+    Route::get('laporan/pdf/barang-masuk', [LaporanController::class, 'pdfBarangMasuk'])->name('laporan.pdf.barang-masuk')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('laporan/pdf/barang-keluar', [LaporanController::class, 'pdfBarangKeluar'])->name('laporan.pdf.barang-keluar')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('laporan/pdf/stok', [LaporanController::class, 'pdfStok'])->name('laporan.pdf.stok')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('laporan/pdf/kartu-stok/{id}', [LaporanController::class, 'pdfKartuStok'])->name('laporan.pdf.kartu-stok')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('laporan/pdf/penerimaan', [LaporanController::class, 'pdfPenerimaanBarang'])->name('laporan.pdf.penerimaan');
     Route::get('laporan/pdf/penerimaan/{id}', [LaporanController::class, 'pdfPenerimaanSingle'])->name('laporan.pdf.penerimaan-single');
     Route::get('laporan/pdf/pengiriman', [LaporanController::class, 'pdfPengiriman'])->name('laporan.pdf.pengiriman');
@@ -316,19 +316,19 @@ Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->g
     Route::get('laporan/pdf/aktifitas', [LaporanController::class, 'pdfAktifitas'])->name('laporan.pdf.aktifitas');
     Route::get('laporan/pdf/pembelian', [LaporanController::class, 'pdfPembelianBarang'])->name('laporan.pdf.pembelian');
     Route::get('laporan/pdf/faktur-pembelian/{id}', [LaporanController::class, 'pdfFakturPembelian'])->name('laporan.pdf.faktur-pembelian');
-    Route::get('laporan/pdf/opname', [LaporanController::class, 'pdfOpname'])->name('laporan.pdf.opname');
-    Route::get('laporan/pdf/pergerakan', [LaporanController::class, 'pdfPergerakan'])->name('laporan.pdf.pergerakan');
+    Route::get('laporan/pdf/opname', [LaporanController::class, 'pdfOpname'])->name('laporan.pdf.opname')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('laporan/pdf/pergerakan', [LaporanController::class, 'pdfPergerakan'])->name('laporan.pdf.pergerakan')->middleware('role:superadmin|manager|staff-manager|supervisor');
 
     Route::get('laporan/export/po', [LaporanController::class, 'exportLaporanPO'])->name('laporan.export.po');
     Route::get('laporan/export/pr', [LaporanController::class, 'exportPR'])->name('laporan.export.pr');
-    Route::get('laporan/export/barang-masuk', [LaporanController::class, 'exportBarangMasuk'])->name('laporan.export.barang-masuk');
-    Route::get('laporan/export/barang-keluar', [LaporanController::class, 'exportBarangKeluar'])->name('laporan.export.barang-keluar');
+    Route::get('laporan/export/barang-masuk', [LaporanController::class, 'exportBarangMasuk'])->name('laporan.export.barang-masuk')->middleware('role:superadmin|manager|staff-manager|supervisor');
+    Route::get('laporan/export/barang-keluar', [LaporanController::class, 'exportBarangKeluar'])->name('laporan.export.barang-keluar')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('laporan/export/penerimaan', [LaporanController::class, 'exportPenerimaanBarang'])->name('laporan.export.penerimaan');
     Route::get('laporan/export/pengiriman', [LaporanController::class, 'exportPengiriman'])->name('laporan.export.pengiriman');
     Route::get('laporan/export/picking', [LaporanController::class, 'exportPickingPacking'])->name('laporan.export.picking');
     Route::get('laporan/export/aktifitas', [LaporanController::class, 'exportAktifitas'])->name('laporan.export.aktifitas');
     Route::get('laporan/export/pembelian', [LaporanController::class, 'exportPembelianBarang'])->name('laporan.export.pembelian');
-    Route::get('laporan/export/pergerakan', [LaporanController::class, 'exportPergerakan'])->name('laporan.export.pergerakan');
+    Route::get('laporan/export/pergerakan', [LaporanController::class, 'exportPergerakan'])->name('laporan.export.pergerakan')->middleware('role:superadmin|manager|staff-manager|supervisor');
 
     Route::get('/laporan/retur-supplier', [LaporanController::class, 'exportReturSupplier'])->name('laporan.retur-supplier');
     Route::get('/laporan/retur-outlet', [LaporanController::class, 'exportReturOutlet'])->name('laporan.retur-outlet');
@@ -340,12 +340,12 @@ Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->g
 
     Route::get('/laporan/pdf/retur-supplier', [LaporanController::class, 'pdfReturSupplier'])->name('laporan.pdf.retur-supplier');
     Route::get('/laporan/pdf/retur-outlet', [LaporanController::class, 'pdfReturOutlet'])->name('laporan.pdf.retur-outlet');
-    Route::get('/laporan/pdf/outlet/minimal-stock', [LaporanController::class, 'pdfOutletMinimalStock'])->name('laporan.pdf.outlet.minimal-stock');
+    Route::get('/laporan/pdf/outlet/minimal-stock', [LaporanController::class, 'pdfOutletMinimalStock'])->name('laporan.pdf.outlet.minimal-stock')->middleware('role:superadmin|manager|staff-manager|supervisor');
     Route::get('/laporan/pdf/outlet/penjualan', [LaporanController::class, 'pdfOutletPenjualan'])->name('laporan.pdf.outlet.penjualan');
     Route::get('/laporan/pdf/outlet/piutang', [LaporanController::class, 'pdfOutletPiutang'])->name('laporan.pdf.outlet.piutang');
     Route::get('/laporan/pdf/outlet/rafaksi', [LaporanController::class, 'pdfOutletRafaksi'])->name('laporan.pdf.outlet.rafaksi');
     Route::get('/laporan/pdf/outlet/retur', [LaporanController::class, 'pdfOutletRetur'])->name('laporan.pdf.outlet.retur');
-    Route::get('/laporan/pdf/outlet/all-stock', [LaporanController::class, 'pdfOutletAllStock'])->name('laporan.pdf.outlet.all-stock');
+    Route::get('/laporan/pdf/outlet/all-stock', [LaporanController::class, 'pdfOutletAllStock'])->name('laporan.pdf.outlet.all-stock')->middleware('role:superadmin|manager|staff-manager|supervisor');
 });
 
 // Customer & daftar payment method dipakai langsung oleh halaman kasir (POS),

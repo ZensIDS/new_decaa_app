@@ -211,8 +211,8 @@
         </li>
         @endif
 
-        {{-- Stok Toko (superadmin, admin-gudang, owner, staff-outlet, kasir) --}}
-        @if ($me->canAccess('admin-gudang', 'owner', 'staff-outlet', 'kasir'))
+        {{-- Stok Toko (tanpa kasir) --}}
+        @if ($me->canAccess('admin-gudang', 'owner', 'staff-outlet'))
         <li class="treeview {{ request()->is('owner-stock*') || request()->is('owner-stocks*') ? 'active' : '' }}">
             <a href="#"><i class="fa fa-cubes"></i><span>Stok Toko</span><i class="fa fa-angle-left pull-right"></i></a>
             <ul class="treeview-menu">
