@@ -10,6 +10,9 @@
 
 @media (max-width: 1199px), (pointer: coarse) {
     .pos-mode .content { padding: 8px; }
+    /* Daftar barang boleh mengecil (mengalahkan minHeight 40vh bawaan) supaya tombol Bayar tetap terlihat. */
+    .pos-mode .pos-cart { min-height: 0 !important; }
+    .pos-mode .pos-header { max-height: 28dvh; overflow-y: auto; }
     .pos-mode .pos-hint, .pos-mode .pos-pay-sheet > p.small { display: none; }
     .pos-mode .pos-search-button, .pos-mode .pos-camera-button { display: block; margin: 6px 0; min-height: 44px; }
     .pos-mode .pos-paybar { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; flex: 0 0 auto; }
