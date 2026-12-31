@@ -25,4 +25,6 @@
             </div>
         </div>
     </section>
+
+    @vite('resources/js/printer-page.js')
 @endsection
