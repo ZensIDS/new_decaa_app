@@ -252,10 +252,10 @@
     @endif
     <style>
         html:has(body.pos-mode), body.pos-mode { height:100%; overflow:hidden; }
-        .pos-mode .wrapper { height:100vh; min-height:0; overflow:hidden; }
+        .pos-mode .wrapper { height:100vh; height:100dvh; min-height:0; overflow:hidden; }
         .pos-mode .main-header, .pos-mode .main-sidebar, .pos-mode .main-footer { display:none !important; }
         .pos-mode { background:#f4f6f9; }
-        body.pos-mode.sidebar-collapse .content-wrapper, body.pos-mode.sidebar-mini.sidebar-collapse .content-wrapper { margin-left:0 !important; min-height:0 !important; height:100vh; overflow:hidden; background:#f4f6f9; }
+        body.pos-mode.sidebar-collapse .content-wrapper, body.pos-mode.sidebar-mini.sidebar-collapse .content-wrapper { margin-left:0 !important; min-height:0 !important; height:100vh; height:100dvh; overflow:hidden; background:#f4f6f9; }
         .pos-mode .content { height:100%; min-height:0 !important; padding:15px; overflow:hidden; background:#f4f6f9; display:flex; flex-direction:column; }
         .pos-header { flex:0 0 auto; display:flex; justify-content:space-between; align-items:flex-start; gap:15px; min-height:46px; margin-bottom:12px; padding:10px 14px; background:#fff; border-left:4px solid #605ca8; box-shadow:0 1px 2px rgba(0,0,0,.08); font-size:16px; }
         .pos-header-actions { display:flex; justify-content:flex-end; align-items:center; gap:4px; flex-wrap:wrap; }

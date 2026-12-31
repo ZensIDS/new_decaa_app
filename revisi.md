@@ -81,3 +81,5 @@
 - 31 Des 2026: Tahap 6 ditulis, menunggu build dan tes cetak. Logo belum ikut dicetak.
 - 31 Des 2026: Tahap 6b ditulis, menunggu build dan tes.
 - 31 Des 2026: Setting Printer dipindah dari layar kasir ke sidebar; halaman struk mendapat tombol cetak Bluetooth. Menunggu build dan tes.
+
+- 31 Des 2026: Perbaikan tombol Proses dan Bayar tenggelam di HP (tinggi layar 100dvh, tombol Proses dikunci di bawah). Menunggu build dan tes.
