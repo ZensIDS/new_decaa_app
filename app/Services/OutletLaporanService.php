@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CashierDrawerEntry;
+use App\Models\NotaNumber;
 use App\Models\CashierSession;
 use App\Models\Outlet;
 use App\Models\OutletPrice;
@@ -14,6 +15,7 @@ use App\Models\Product;
 use App\Models\Promotion;
 use App\Models\RefundPenjualan;
 use App\Models\Stock;
+use App\Support\DivisionScope;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Carbon\Carbon;
@@ -23,12 +25,16 @@ use Illuminate\Support\Facades\DB;
 
 class OutletLaporanService
 {
+    /** Divisi yang berlaku untuk laporan penjualan/retur; null = semua. */
+    private ?array $divisionIds = null;
+
     public function filters(Request $request): array
     {
         [$start, $end] = $this->dateRange($request);
 
         return [
             'outlet_id' => $this->outletId($request),
+            'division_ids' => DivisionScope::ids($request),
             'kasir_id' => PenjualanFilter::requestedKasirId($request),
             'promotion_id' => $request->filled('promotion_id') ? (int) $request->input('promotion_id') : null,
             'mulai' => $start->toDateString(),
@@ -41,22 +47,41 @@ class OutletLaporanService
         [$start, $end] = $this->dateRange($request);
         $outletId = $this->outletId($request);
         $cashierId = PenjualanFilter::requestedKasirId($request);
+        $this->divisionIds = DivisionScope::ids($request);
 
         $sales = $this->saleQuery($start, $end, $outletId, $cashierId)
             ->with([
-                'outlet', 'kasir', 'cashierShift', 'paymentMethod',
+                'outlet', 'division', 'customer', 'kasir', 'cashierShift', 'paymentMethod', 'payments',
                 'items.product', 'vouchers.products',
             ])
             ->orderBy('created_at')->orderBy('id')->get();
 
         $rows = collect();
-        $transactions = collect();
+        $finance = collect();
+        $methodTotals = [];
+        $addMethod = function (string $name, float $amount) use (&$methodTotals) {
+            if (abs($amount) >= 0.5) {
+                $methodTotals[$name] = ($methodTotals[$name] ?? 0) + $amount;
+            }
+        };
         $returnedByItem = $this->returnedQuantities($end, $outletId);
         $totalVoucher = 0.0;
 
         foreach ($sales as $sale) {
             $voucherByItem = $this->voucherAllocation($sale);
-            $saleTotal = 0.0;
+            $values = SaleFinanceReport::sale($sale);
+            $finance->push($this->financeRow($sale, $sale->created_at, 'Penjualan', $sale->code) + $values);
+
+            // Nota tempo: per metode pembayaran yang benar-benar diterima, sisanya piutang.
+            if ($sale->payments->isNotEmpty()) {
+                foreach ($sale->payments as $payment) {
+                    $addMethod($payment->payment_method_name ?: 'Tunai', (float) $payment->amount);
+                }
+                $addMethod('Piutang (belum dibayar)', $values['sisa']);
+            } else {
+                $addMethod($this->paymentMethod($sale), $values['terbayar']);
+                $addMethod('Piutang (belum dibayar)', $values['sisa']);
+            }
             foreach ($sale->items as $item) {
                 $returnedQty = (float) ($returnedByItem[$item->id] ?? 0);
                 $qty = max(0, (float) $item->qty - $returnedQty);
@@ -69,7 +94,6 @@ class OutletLaporanService
                 $voucher = (float) ($voucherByItem[$item->id] ?? 0) * $ratio;
                 $rafaksi = ((float) ($item->promotion_discount ?? 0) * $ratio + $voucher) / $qty;
                 $subtotal = $unitPrice * $qty;
-                $saleTotal += $subtotal - $voucher;
                 $totalVoucher += $voucher;
 
                 $rows->push($this->saleRow($sale, $item->product, [
@@ -80,25 +104,26 @@ class OutletLaporanService
                     'type' => 'Penjualan',
                 ]));
             }
-
-            $transactions->push([
-                'date' => $sale->created_at,
-                'invoice' => $sale->code,
-                'outlet' => $sale->outlet?->name ?? '-',
-                'cashier' => $this->cashierName($sale),
-                'payment_method' => $this->paymentMethod($sale),
-                'total' => max(0, $saleTotal),
-            ]);
         }
 
         // A replacement item is a sale for reporting purposes. It is added at
         // the date of the return, while the returned item is removed above.
         $refunds = $this->refundQuery($start, $end, $outletId)
-            ->with(['outlet', 'penjualan.kasir', 'penjualan.cashierShift', 'items.product'])
+            // Filter akun kasir: hanya retur atas nota milik kasir tersebut.
+            ->when($cashierId, fn ($query) => $query->whereHas('penjualan', fn ($sale) => $sale->where('kasir_id', $cashierId)))
+            ->with([
+                'outlet', 'penjualan.kasir', 'penjualan.cashierShift', 'penjualan.division',
+                'penjualan.customer', 'penjualan.items', 'items.product',
+            ])
             ->orderBy('created_at')->orderBy('id')->get();
 
         foreach ($refunds as $refund) {
-            $replacementTotal = 0.0;
+            $values = SaleFinanceReport::refund($refund);
+            $finance->push([
+                'outlet' => $refund->outlet?->name ?? '-',
+            ] + $this->financeRow($refund->penjualan, $refund->created_at, 'Retur '.$refund->code, $refund->penjualan?->code ?? '-') + $values);
+            $addMethod($refund->payment_method_name ?: 'Tunai', $values['total']);
+
             foreach ($refund->items->where('type', 'replacement') as $item) {
                 $qty = (float) ($item->qty ?? 0);
                 $unitPrice = (float) ($item->unit_price ?? 0);
@@ -107,12 +132,12 @@ class OutletLaporanService
                     continue;
                 }
 
-                $replacementTotal += $subtotal;
                 $rows->push($this->saleRow($refund->penjualan, $item->product, [
                     'date' => $refund->created_at,
                     'invoice' => $refund->penjualan?->code ?? $refund->code,
                     'outlet' => $refund->outlet?->name ?? '-',
                     'cashier' => $this->cashierName($refund->penjualan),
+                    'payment_method' => $refund->payment_method_name ?: $this->paymentMethod($refund->penjualan),
                     'qty' => $qty,
                     'unit_price' => $unitPrice,
                     'rafaksi' => 0,
@@ -120,22 +145,13 @@ class OutletLaporanService
                     'type' => 'Pengganti Retur',
                 ]));
             }
-
-            if ($replacementTotal > 0) {
-                $transactions->push([
-                    'date' => $refund->created_at,
-                    'invoice' => $refund->penjualan?->code ?? $refund->code,
-                    'outlet' => $refund->outlet?->name ?? '-',
-                    'cashier' => $this->cashierName($refund->penjualan),
-                    'payment_method' => $refund->payment_method_name ?: $this->paymentMethod($refund->penjualan),
-                    'total' => $replacementTotal,
-                ]);
-            }
         }
 
-        $paymentMethods = $transactions->groupBy('payment_method')->map(fn ($items) => (float) $items->sum('total'));
-        $bon = $this->bonTotal($start, $end, $outletId, $cashierId);
-        $setoranAkhir = $this->setoranTotal($start, $end, $outletId, $cashierId);
+        $paymentMethods = collect($methodTotals);
+        // Bon & setoran adalah kas outlet (tidak dipisah per divisi): tidak ditampilkan bila disaring divisi.
+        $bon = $this->divisionIds === null ? $this->bonTotal($start, $end, $outletId, $cashierId) : null;
+        $setoranAkhir = $this->divisionIds === null ? $this->setoranTotal($start, $end, $outletId, $cashierId) : null;
+        $totals = SaleFinanceReport::sum($finance);
         $displayRows = $this->withRowSpans(
             $rows->sortBy([['outlet', 'asc'], ['invoice', 'asc'], ['tanggal', 'asc']])->values(),
             ['invoice', 'outlet', 'kasir', 'type'],
@@ -144,16 +160,73 @@ class OutletLaporanService
 
         return [
             'rows' => $displayRows,
-            'transactions' => $transactions->values(),
+            'finance' => $finance->sortBy([['tanggal', 'asc'], ['invoice', 'asc']])->values(),
+            'financeTotals' => $totals,
+            'byDivision' => SaleFinanceReport::byDivision($finance),
+            'cancelledNotas' => $this->cancelledNotas($start, $end, $outletId, $cashierId),
             'paymentMethods' => $paymentMethods,
             'summary' => [
-                'total_penjualan' => (float) $transactions->sum('total'),
+                'total_penjualan' => $totals['total'],
                 'bon' => $bon,
                 'total_voucher' => $totalVoucher,
                 'setoran_akhir' => $setoranAkhir,
-                'jumlah_transaksi' => $transactions->count(),
+                'jumlah_transaksi' => $finance->count(),
             ],
             ...$this->filters($request),
+        ];
+    }
+
+    /** Posisi piutang saat ini (tidak memakai rentang tanggal). */
+    public function receivables(Request $request): array
+    {
+        $outletId = $this->outletId($request);
+        $divisionIds = DivisionScope::ids($request);
+
+        $sales = Penjualan::query()
+            ->with(['outlet', 'division', 'customer'])
+            ->where('payment_status', '!=', 'lunas')
+            ->when($outletId, fn ($query) => $query->where('outlet_id', $outletId))
+            ->when($divisionIds !== null, fn ($query) => $query->whereIn('division_id', $divisionIds))
+            ->orderBy('created_at')->orderBy('id')->get();
+
+        $rows = $sales->map(function (Penjualan $sale) {
+            $values = SaleFinanceReport::sale($sale);
+            $due = $sale->due_date ? Carbon::parse($sale->due_date) : null;
+
+            return [
+                'tanggal' => $sale->created_at,
+                'invoice' => $sale->code,
+                'outlet' => $sale->outlet?->name ?? '-',
+                'divisi' => $sale->division?->name ?? '-',
+                'customer' => $sale->customer?->name ?? 'Umum',
+                'jatuh_tempo' => $due,
+                'umur' => (int) abs($sale->created_at->copy()->startOfDay()->diffInDays(today())),
+                'keterangan' => $due && $due->lt(today()) ? 'Lewat jatuh tempo' : $sale->payment_status_label,
+                'total' => $values['total'],
+                'terbayar' => $values['terbayar'],
+                'sisa' => $values['sisa'],
+            ];
+        })->filter(fn ($row) => $row['sisa'] > 0)->values();
+
+        $customers = $rows->groupBy('customer')->map(fn ($group, $name) => [
+            'customer' => (string) $name,
+            'nota' => $group->count(),
+            'total' => (float) $group->sum('total'),
+            'terbayar' => (float) $group->sum('terbayar'),
+            'sisa' => (float) $group->sum('sisa'),
+        ])->sortByDesc('sisa')->values();
+
+        return [
+            'rows' => $rows,
+            'customers' => $customers,
+            'summary' => [
+                'jumlah_nota' => $rows->count(),
+                'total' => (float) $rows->sum('total'),
+                'terbayar' => (float) $rows->sum('terbayar'),
+                'sisa' => (float) $rows->sum('sisa'),
+            ],
+            'outlet_id' => $outletId,
+            'division_ids' => $divisionIds,
         ];
     }
 
@@ -161,6 +234,7 @@ class OutletLaporanService
     {
         [$start, $end] = $this->dateRange($request);
         $outletId = $this->outletId($request);
+        $this->divisionIds = DivisionScope::ids($request);
         $promotionId = $request->filled('promotion_id') ? (int) $request->input('promotion_id') : null;
         $selectedPromotion = $promotionId ? Promotion::find($promotionId) : null;
         if ($selectedPromotion) {
@@ -260,6 +334,7 @@ class OutletLaporanService
     {
         [$start, $end] = $this->dateRange($request);
         $outletId = $this->outletId($request);
+        $this->divisionIds = DivisionScope::ids($request);
         $refunds = $this->refundQuery($start, $end, $outletId)
             ->with(['outlet', 'user', 'penjualan', 'items.product'])
             ->orderBy('created_at')->orderBy('id')->get();
@@ -359,6 +434,8 @@ class OutletLaporanService
         $windowEnd = $asOf->copy()->startOfMonth()->subSecond();
         $windowStart = $windowEnd->copy()->startOfMonth()->subMonths(2);
         $outletId = $this->outletId($request);
+        // Kebutuhan stok dihitung dari seluruh penjualan outlet, semua divisi.
+        $this->divisionIds = null;
 
         $outletStocks = OwnerStock::query()
             ->select('owner_id', 'product_id')
@@ -536,14 +613,58 @@ class OutletLaporanService
             ->when($start, fn ($query) => $query->where('created_at', '>=', $start))
             ->when($end, fn ($query) => $query->where('created_at', '<=', $end))
             ->when($outletId, fn ($query) => $query->where('outlet_id', $outletId))
-            ->when($cashierId, fn ($query) => $query->where('kasir_id', $cashierId));
+            ->when($cashierId, fn ($query) => $query->where('kasir_id', $cashierId))
+            ->when($this->divisionIds !== null, fn ($query) => $query->whereIn('division_id', $this->divisionIds));
     }
 
     protected function refundQuery(Carbon $start, Carbon $end, ?int $outletId = null)
     {
         return RefundPenjualan::query()
             ->whereBetween('created_at', [$start, $end])
-            ->when($outletId, fn ($query) => $query->where('outlet_id', $outletId));
+            ->when($outletId, fn ($query) => $query->where('outlet_id', $outletId))
+            // Retur tanpa nota tidak punya divisi, jadi tidak ikut saat disaring divisi.
+            ->when($this->divisionIds !== null, fn ($query) => $query->whereHas(
+                'penjualan', fn ($sale) => $sale->whereIn('division_id', $this->divisionIds)
+            ));
+    }
+
+    private function financeRow(?Penjualan $sale, $date, string $type, ?string $invoice): array
+    {
+        return [
+            'tanggal' => $date,
+            'invoice' => $invoice ?: '-',
+            'jenis' => $type,
+            'outlet' => $sale?->outlet?->name ?? '-',
+            'divisi' => $sale?->division?->name ?? '-',
+            'customer' => $sale?->customer?->name ?? 'Umum',
+            'status' => $type === 'Penjualan' ? $sale->payment_status_label : 'Retur',
+        ];
+    }
+
+    /** Nomor nota yang DIBATALKAN pada periode (ganti jenis nota atau penjualan dihapus). */
+    public function cancelledNotas(Carbon $start, Carbon $end, ?int $outletId, ?int $cashierId = null): Collection
+    {
+        return NotaNumber::query()
+            ->from('nota_numbers as n')
+            ->leftJoin('penjualans as p', 'p.id', '=', 'n.penjualan_id')
+            ->leftJoin('outlets as o', 'o.id', '=', 'p.outlet_id')
+            ->leftJoin('divisions as d', 'd.id', '=', 'p.division_id')
+            ->leftJoin('users as u', 'u.id', '=', 'n.cancelled_by')
+            ->leftJoin('nota_numbers as a', function ($join) {
+                $join->on('a.penjualan_id', '=', 'n.penjualan_id')->where('a.status', '=', NotaNumber::ACTIVE);
+            })
+            ->where('n.status', NotaNumber::CANCELLED)
+            ->whereBetween('n.cancelled_at', [$start, $end])
+            ->when($outletId, fn ($q) => $q->where('p.outlet_id', $outletId))
+            ->when($cashierId, fn ($q) => $q->where('p.kasir_id', $cashierId))
+            ->when($this->divisionIds !== null, fn ($q) => $q->whereIn('p.division_id', $this->divisionIds))
+            ->orderBy('n.cancelled_at')->orderBy('n.id')
+            ->toBase()
+            ->get([
+                'n.code', 'n.nota_type', 'n.created_at as issued_at', 'n.cancelled_at', 'n.cancel_reason',
+                'o.name as outlet', 'd.name as divisi', 'u.name as oleh', 'a.code as pengganti',
+            ])
+            ->map(fn ($row) => (array) $row);
     }
 
     protected function saleRow(?Penjualan $sale, ?Product $product, array $values): array
@@ -552,6 +673,7 @@ class OutletLaporanService
             'tanggal' => $values['date'] ?? $sale?->created_at,
             'invoice' => $values['invoice'] ?? $sale?->code ?? '-',
             'outlet' => $values['outlet'] ?? $sale?->outlet?->name ?? '-',
+            'divisi' => $sale?->division?->name ?? '-',
             'kasir' => $values['cashier'] ?? $this->cashierName($sale),
             'barcode' => $product?->code ?? '-',
             'product' => $product?->name ?? '-',

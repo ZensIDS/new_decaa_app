@@ -1,6 +1,6 @@
 # Todolist Revisi Besar: Outlet–Divisi, Nota, Diskon & Pajak
 
-Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota sudah OK. Tahap H dikirim, menunggu uji.** (per 30/12/2026)
+Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota sudah OK. Tahap H dan I dikirim, menunggu uji.** (per 30/12/2026)
 
 ## Ringkasan progres
 | Bagian | Status |
@@ -11,8 +11,8 @@ Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota s
 | Revisi diskon di baris barang + Nota Fiktif disamakan | Sudah dikirim, menunggu konfirmasi uji |
 | Revisi urutan barang di nota | Selesai, sudah OK |
 | Tahap H: Retur & hapus penjualan | Sudah dikirim, menunggu uji |
-| Tahap I: Laporan | **Berikutnya** |
-| Tahap J: Uji akhir | Belum |
+| Tahap I: Laporan | Sudah dikirim, menunggu uji (belum dijalankan di sisi pengembang) |
+| Tahap J: Uji akhir | **Berikutnya** |
 
 **Masih terbuka:** isi P.O. Number di INV Arjuna (menunggu keputusan), dan DPP di ringkasan layar kasir (belum dihilangkan).
 
@@ -152,15 +152,35 @@ Status: **Tahap 0–G dan revisi tambahan sudah dikirim. Urutan barang di nota s
 - [x] Hapus penjualan menandai nomor nota DIBATALKAN (dikirim, menunggu uji)
 - [x] Barang pengganti: barang yang sama tanpa selisih; barang lain kena PPN bila nota asal kena PPN (dikirim, menunggu uji)
 
-## Tahap I: Laporan
-- [ ] Filter outlet dan divisi di /penjualan, ringkasan, rekap, dashboard
-- [ ] Laporan penjualan (Excel & PDF) per outlet dan per divisi
-- [ ] Kolom: Bruto, Diskon, DPP, PPN, PPh 22, PPh 23, Total Diterima, Terbayar, Sisa, Pendapatan Bersih
-- [ ] Daftar nomor nota yang dibatalkan
-- [ ] Laporan Piutang, didaftarkan di `config/laporan.php` beserta filter divisi
-- [ ] Perbarui keterangan All Stock (tidak ada lagi HPP + Pajak)
-- [ ] Laporan Kasir dan Laba Rugi disesuaikan
-- [ ] Pembatasan divisi di dashboard, laporan Excel/PDF, dan retur
+## Tahap I: Laporan (dikirim, menunggu uji)
+- [x] Filter outlet dan divisi di /penjualan, ringkasan, rekap, dashboard
+- [x] Laporan penjualan (Excel & PDF) per outlet dan per divisi
+- [x] Kolom: Bruto, Diskon, DPP, PPN, PPh 22, PPh 23, Total Diterima, Terbayar, Sisa, Pendapatan Bersih
+- [x] Daftar nomor nota yang dibatalkan
+- [x] Laporan Piutang, didaftarkan di `config/laporan.php` beserta filter divisi
+- [x] Perbarui keterangan All Stock (tidak ada lagi HPP + Pajak)
+- [x] Laporan Kasir dan Laba Rugi disesuaikan
+- [x] Pembatasan divisi di dashboard, laporan Excel/PDF, dan retur
+
+### Aturan yang dipakai di Tahap I (mohon dicek)
+- Bruto = harga sebelum promo, voucher, dan diskon (Disc Toko sudah ada di harga). Diskon = promo + voucher + diskon barang + diskon nota.
+- Pendapatan Bersih = DPP - PPh. PPN tidak dihitung sebagai pendapatan.
+- Retur tampil sebagai baris sendiri pada tanggal retur (pengganti - diretur).
+- Terbayar dan Sisa = posisi saat laporan dibuat, bukan posisi akhir periode.
+- Bon dan Setoran disembunyikan saat disaring divisi (kas tidak dipisah).
+- User ber-divisi: retur tanpa nota hanya terlihat oleh pembuatnya, dan tidak ikut laporan per divisi.
+- Laba Rugi hanya untuk superadmin, admin, dan owner tanpa penetapan divisi.
+- "Laporan Kasir" diartikan sebagai export `/laporan/penjualan-kasir`. Export ini dan Laba Rugi belum punya tombol di menu (sama seperti sebelumnya), diuji lewat URL.
+
+### Uji Tahap I
+- [ ] `php artisan optimize:clear` (tidak ada migration baru)
+- [ ] /penjualan: pilih outlet, daftar divisi ikut tersaring; tabel, kartu, dan rekap cocok
+- [ ] Dashboard: filter divisi mengubah angka
+- [ ] Laporan Penjualan Outlet: 5 sheet terunduh; Total Diterima = DPP + PPN - PPh
+- [ ] Ganti jenis nota lalu cek sheet "Nota Batal"
+- [ ] Laporan Piutang: angka Sisa sama dengan halaman Daftar Piutang
+- [ ] Login user ber-divisi: tidak bisa melihat divisi lain di dashboard, laporan, dan retur
+- [ ] Buka /laporan/penjualan-kasir dan /laporan/labarugi
 
 ## Tahap J: Uji Akhir
 - [ ] Skenario: tanpa centang, diskon saja, pajak saja, keduanya, campuran PPh, ganti nota, retur, tiap role

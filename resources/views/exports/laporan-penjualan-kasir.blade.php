@@ -4,22 +4,23 @@
             <th>Code</th>
             <th>Customer</th>
             <th>Kassa (akun)</th>
-            <th>Disc Toko</th>
-            <th>Promo Otomatis</th>
-            <th>Voucher</th>
-            <th>Grand Total</th>
+            <th>Divisi</th>
+            @foreach (\App\Services\SaleFinanceReport::LABELS as $label)
+                <th>{{ $label }}</th>
+            @endforeach
         </tr>
     </thead>
     <tbody>
         @foreach ($penjualans as $penjualan)
+            @php($values = \App\Services\SaleFinanceReport::sale($penjualan))
             <tr>
                 <td>{{ $penjualan->code }}</td>
-                <td>{{ $penjualan->customer->name }}</td>
-                <td>{{ $penjualan->kasir->name ?? ''}}</td>
-                <td>@currency($penjualan->discount_total ?? $penjualan->discount)</td>
-                <td>@currency($penjualan->promotion_total ?? 0)</td>
-                <td>@currency($penjualan->voucher_total ?? 0)</td>
-                <td>@currency($penjualan->grand_total ?? $penjualan->total)</td>
+                <td>{{ $penjualan->customer->name ?? 'Umum' }}</td>
+                <td>{{ $penjualan->kasir->name ?? '' }}</td>
+                <td>{{ $penjualan->division->name ?? '-' }}</td>
+                @foreach (\App\Services\SaleFinanceReport::KEYS as $key)
+                    <td>{{ $values[$key] }}</td>
+                @endforeach
             </tr>
         @endforeach
     </tbody>

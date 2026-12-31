@@ -213,6 +213,7 @@
     </script>
     @yield('page-script')
     @auth
+        @include('layouts._report-preview')
         @include('layouts._deletion-guard')
     @endauth
 </body>

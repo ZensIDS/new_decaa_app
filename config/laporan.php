@@ -10,7 +10,7 @@
 |
 | Field per laporan:
 |   title, desc, icon (Font Awesome 4), roles, xls (nama route Excel),
-|   pdf (nama route PDF), fields: date | outlet | kasir | rafaksi,
+|   pdf (nama route PDF), fields: date | outlet | division | kasir | rafaksi,
 |   max_days (opsional; null = tanpa batas, kosong = ikut default global).
 */
 
@@ -163,10 +163,17 @@ return [
                 'reports' => [
                     'penjualan' => [
                         'title' => 'Laporan Penjualan', 'icon' => 'fa-shopping-cart',
-                        'desc'  => 'Filter periode, outlet, dan akun kasir, dengan rekap payment method, bon, dan setoran akhir.',
+                        'desc'  => 'Filter periode, outlet, divisi, dan akun kasir; DPP, PPN, PPh, piutang, rekap per divisi, dan nomor nota dibatalkan.',
                         'roles' => $outletRole,
                         'xls'   => 'laporan.outlet.penjualan', 'pdf' => 'laporan.pdf.outlet.penjualan',
-                        'fields' => ['date', 'outlet', 'kasir'],
+                        'fields' => ['date', 'outlet', 'division', 'kasir'],
+                    ],
+                    'piutang' => [
+                        'title' => 'Laporan Piutang', 'icon' => 'fa-money',
+                        'desc'  => 'Nota belum lunas saat ini, per nota dan per customer, dengan filter outlet dan divisi.',
+                        'roles' => $outletRole,
+                        'xls'   => 'laporan.outlet.piutang', 'pdf' => 'laporan.pdf.outlet.piutang',
+                        'fields' => ['outlet', 'division'],
                     ],
                 ],
             ],
@@ -182,7 +189,7 @@ return [
                     ],
                     'all_stock' => [
                         'title' => 'Laporan All Stock', 'icon' => 'fa-cubes',
-                        'desc'  => 'Stock berdasarkan barcode produk, bukan SKU, termasuk HPP, HPP + Pajak, dan rekap persediaan.',
+                        'desc'  => 'Stock berdasarkan barcode produk, bukan SKU, termasuk HPP dan rekap persediaan.',
                         'roles' => $outletRole,
                         'xls'   => 'laporan.outlet.all-stock', 'pdf' => 'laporan.pdf.outlet.all-stock',
                         'fields' => ['outlet'],

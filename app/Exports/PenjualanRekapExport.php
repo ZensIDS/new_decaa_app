@@ -7,6 +7,8 @@ use App\Exports\Support\TableReportSheet;
 use App\Models\Outlet;
 use App\Models\PaymentMethod;
 use App\Models\User;
+use App\Services\SaleFinanceReport;
+use App\Support\DivisionScope;
 use App\Support\PenjualanFilter;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 
@@ -52,14 +54,31 @@ class PenjualanRekapExport implements WithMultipleSheets
                     ['Jumlah transaksi', $s['transaksi'], null],
                     ['Total penjualan (sebelum potongan)', null, $s['subtotal']],
                     ['   Diskon toko', null, $s['diskon']],
+                    ['   Diskon barang', null, $s['diskon_barang']],
+                    ['   Diskon nota', null, $s['diskon_nota']],
                     ['   Promo', null, $s['promo']],
                     ['   Voucher', null, $s['voucher']],
                     ['Grand Total (nilai nota, sebelum retur)', null, $s['grand']],
+                    [null, null, null],
+                    ['PAJAK & PIUTANG (sebelum retur)', null, null],
+                    ['   DPP', null, $s['dpp']],
+                    ['   PPN', null, $s['ppn']],
+                    ['   PPh 22', null, $s['pph22']],
+                    ['   PPh 23', null, $s['pph23']],
+                    ['   Pendapatan Bersih (DPP - PPh)', null, $s['bersih']],
+                    ['   Terbayar', null, $s['terbayar']],
+                    ['   Sisa piutang', null, $s['sisa']],
                     [null, null, null],
                     ['PER METODE PEMBAYARAN', null, null],
                 ];
                 foreach ($s['metode'] as $m) {
                     $rows[] = ['   '.$m['metode'], $m['trx'], $m['total']];
+                }
+
+                $rows[] = [null, null, null];
+                $rows[] = ['PER OUTLET / DIVISI', null, null];
+                foreach ($f->breakdown('divisi') as $r) {
+                    $rows[] = ['   '.$r['nama'], $r['trx'], $r['total']];
                 }
 
                 // Per kasir: dikelompokkan per nama shift.
@@ -75,10 +94,13 @@ class PenjualanRekapExport implements WithMultipleSheets
                 $rows[] = ['   Nilai barang diretur', null, $s['retur']['nilai']];
                 $rows[] = ['   Nilai barang pengganti', null, $s['retur']['pengganti']];
 
-                $rows[] = [null, null, null];
-                $rows[] = ['KAS (periode, outlet & kasir; tidak mengikuti filter metode/status/cari)', null, null];
-                $rows[] = ['   Bon / kas keluar', null, $this->bon];
-                $rows[] = ['   Setoran akhir', null, $this->setoran];
+                // Kas tidak dipisah per divisi.
+                if (! $this->divisionFiltered()) {
+                    $rows[] = [null, null, null];
+                    $rows[] = ['KAS (periode, outlet & kasir; tidak mengikuti filter metode/status/cari)', null, null];
+                    $rows[] = ['   Bon / kas keluar', null, $this->bon];
+                    $rows[] = ['   Setoran akhir', null, $this->setoran];
+                }
 
                 // Kolom Nilai tidak pernah kosong pada baris data -> 0 (tampil "Rp 0").
                 // Judul seksi (baris tanpa angka sama sekali) & baris pemisah tetap kosong.
@@ -102,18 +124,20 @@ class PenjualanRekapExport implements WithMultipleSheets
                 Base::col('Invoice', 'code', 22),
                 Base::col('Customer', 'text', 22),
                 Base::col('Outlet', 'text', 20),
+                Base::col('Divisi', 'text', 18),
                 Base::col('Kasir', 'text', 18),
                 Base::col('Shift', 'text', 14),
                 Base::col('Item', 'int', 8),
                 Base::col('Metode Bayar', 'text', 18),
-                Base::col('Subtotal', 'money', 16, ['sum' => true]),
-                Base::col('Potongan', 'money', 15, ['sum' => true]),
-                Base::col('Grand Total', 'money', 17, ['sum' => true]),
+                ...array_map(
+                    fn ($key) => Base::col(SaleFinanceReport::LABELS[$key], 'money', 16, ['sum' => true]),
+                    SaleFinanceReport::KEYS
+                ),
                 Base::col('Retur', 'center', 9),
             ],
             function () use ($f) {
                 $query = $f->query()
-                    ->with(['outlet', 'kasir', 'cashierShift', 'paymentMethod', 'customer'])
+                    ->with(['outlet', 'division', 'kasir', 'cashierShift', 'paymentMethod', 'customer'])
                     ->withCount(['items', 'refundPenjualans'])
                     ->orderBy('penjualans.created_at')->orderBy('penjualans.id');
 
@@ -123,15 +147,12 @@ class PenjualanRekapExport implements WithMultipleSheets
                         $p->code,
                         $p->customer?->name ?? 'Umum',
                         $p->outlet?->name ?? '-',
+                        $p->division?->name ?? '-',
                         $p->kasir?->name ?? '-',
                         $p->cashierShift?->name ?? '-',
                         $p->items_count,
                         $p->paymentMethod?->name ?? $p->payment_method_name ?? 'Tunai',
-                        (float) ($p->subtotal ?? $p->total ?? 0),
-                        (float) ($p->discount_total ?? $p->discount ?? 0)
-                            + (float) ($p->promotion_total ?? 0)
-                            + (float) ($p->voucher_total ?? 0),
-                        (float) ($p->grand_total ?? ((float) $p->total - (float) $p->discount)),
+                        ...array_values(SaleFinanceReport::sale($p)),
                         $p->refund_penjualans_count > 0 ? 'Ya' : null,
                     ];
                 }
@@ -140,6 +161,16 @@ class PenjualanRekapExport implements WithMultipleSheets
         );
 
         return [$summary, $detail];
+    }
+
+    private function divisionIds(): ?array
+    {
+        return $this->filter->divisionId ? [$this->filter->divisionId] : auth()->user()?->assignedDivisionIds();
+    }
+
+    private function divisionFiltered(): bool
+    {
+        return $this->divisionIds() !== null;
     }
 
     /** @return string[] */
@@ -151,6 +182,8 @@ class PenjualanRekapExport implements WithMultipleSheets
             'Outlet: '.($f->outletId ? (Outlet::find($f->outletId)?->name ?? '-') : 'Semua Outlet'),
             'Kasir: '.($f->kasirId ? (User::find($f->kasirId)?->name ?? '-') : 'Semua Kasir'),
         ];
+
+        $texts[] = DivisionScope::filterText($this->divisionIds());
 
         if ($f->method !== '') {
             $texts[] = 'Metode: '.($f->method === 'tunai'

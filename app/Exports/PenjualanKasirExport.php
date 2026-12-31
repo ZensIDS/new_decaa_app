@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Penjualan;
+use App\Support\DivisionScope;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Illuminate\Contracts\View\View;
@@ -18,6 +19,8 @@ class PenjualanKasirExport implements FromView
 
     protected $outlet_id;
 
+    protected $divisionIds;
+
     protected $kasir_id;
 
     public function __construct($request)
@@ -28,6 +31,7 @@ class PenjualanKasirExport implements FromView
         $this->outlet_id = $request->outlet_id;
         $this->kasir_id = PenjualanFilter::requestedKasirId($request);
         $this->hari = $request->hari;
+        $this->divisionIds = DivisionScope::ids($request);
 
         // Role terkunci (kasir): paksa hari ini; role terikat outlet: paksa outlet sendiri.
         $user = $request->user();
@@ -51,8 +55,15 @@ class PenjualanKasirExport implements FromView
             return $query->where('outlet_id', $outlet_id);
         })
             ->when($this->startDate && $this->endDate, function ($query) {
-                return $query->whereBetween('created_at', [$this->startDate, $this->endDate]);
-            })->get();
+                // Tanggal selesai ikut dihitung penuh.
+                return $query->whereDate('created_at', '>=', $this->startDate)
+                    ->whereDate('created_at', '<=', $this->endDate);
+            })
+            ->when($this->divisionIds !== null, function ($query) {
+                return $query->whereIn('division_id', $this->divisionIds);
+            })
+            ->with(['customer', 'kasir', 'division'])
+            ->get();
 
         return view('exports.laporan-penjualan-kasir', ['penjualans' => $penjualans]);
     }

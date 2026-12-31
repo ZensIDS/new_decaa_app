@@ -11,6 +11,7 @@
     $outlets    = $outlets ?? collect();
     $cashiers   = $cashiers ?? collect();
     $rafaksis   = $rafaksis ?? collect();
+    $divisions  = $divisions ?? collect();
 @endphp
 
 @include('laporan._styles')
@@ -97,7 +98,7 @@
                                 @endunless
                             </div>
                             <button type="button" class="rpt-go" data-toggle="modal" data-target="#modal_{{ $report['id'] }}">
-                                <i class="fa fa-download"></i> Buat Laporan
+                                <i class="fa fa-eye"></i> Lihat Laporan
                             </button>
                         </div>
                     </div>
@@ -119,7 +120,7 @@
 
     @foreach ($groups as $group)
         @foreach ($group['reports'] as $report)
-            <x-report-modal :report="$report" :outlets="$outlets" :cashiers="$cashiers" :rafaksis="$rafaksis"
+            <x-report-modal :report="$report" :outlets="$outlets" :cashiers="$cashiers" :rafaksis="$rafaksis" :divisions="$divisions"
                             :show-pdf="$showPdf" :default-start="$defStart->format('Y-m-d')" :default-end="$defEnd->format('Y-m-d')" />
         @endforeach
     @endforeach

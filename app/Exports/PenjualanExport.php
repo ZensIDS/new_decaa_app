@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Penjualan;
+use App\Support\DivisionScope;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Illuminate\Contracts\View\View;
@@ -18,6 +19,8 @@ class PenjualanExport implements FromView
 
     protected $outlet_id;
 
+    protected $divisionIds;
+
     public function __construct($request)
     {
         $tanggal = isset($request->tanggal) ? explode(' - ', $request->tanggal) : null;
@@ -25,6 +28,7 @@ class PenjualanExport implements FromView
         $this->endDate = $tanggal[1] ?? null;
         $this->outlet_id = $request->outlet_id;
         $this->hari = $request->hari;
+        $this->divisionIds = DivisionScope::ids($request);
 
         // Role terkunci (kasir): paksa hari ini; role terikat outlet: paksa outlet sendiri.
         $user = $request->user();
@@ -46,7 +50,11 @@ class PenjualanExport implements FromView
             })->when($this->outlet_id, function ($query, $outlet_id) {
                 return $query->where('outlet_id', $outlet_id);
             })->when($this->startDate && $this->endDate, function ($query) {
-                return $query->whereBetween('created_at', [$this->startDate, $this->endDate]);
+                // Tanggal selesai ikut dihitung penuh.
+                return $query->whereDate('created_at', '>=', $this->startDate)
+                    ->whereDate('created_at', '<=', $this->endDate);
+            })->when($this->divisionIds !== null, function ($query) {
+                return $query->whereIn('division_id', $this->divisionIds);
             })->get(),
         ]);
     }

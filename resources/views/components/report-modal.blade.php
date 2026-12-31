@@ -3,6 +3,7 @@
     'outlets' => [],
     'cashiers' => [],
     'rafaksis' => [],
+    'divisions' => [],
     'showPdf' => false,
     'defaultStart' => null,
     'defaultEnd' => null,
@@ -64,6 +65,18 @@
                     </div>
                 @endif
 
+                @if (in_array('division', $fields, true))
+                    <div class="form-group">
+                        <label>Divisi</label>
+                        <select id="division_{{ $id }}" class="form-control rpt-division">
+                            <option value="">Semua Divisi</option>
+                            @foreach ($divisions as $division)
+                                <option value="{{ $division->id }}" data-outlet="{{ $division->outlet_id }}">{{ \App\Support\DivisionScope::label($division) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+
                 @if (in_array('kasir', $fields, true))
                     <div class="form-group">
                         <label>Akun Kasir</label>
@@ -87,8 +100,6 @@
                         </select>
                     </div>
                 @endif
-
-                <div class="rpt-loading-note"><i class="fa fa-info-circle"></i> Laporan sedang dibuat. Mohon tunggu dan jangan tutup halaman ini.</div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-default" data-dismiss="modal">Tutup</button>
@@ -98,7 +109,7 @@
                     </button>
                 @endif
                 <button type="button" class="btn btn-primary rpt-xls" data-url="{{ $report['xls_url'] }}" data-title="{{ $report['title'] }}">
-                    <i class="fa fa-file-excel-o"></i> <span>Unduh Excel</span>
+                    <i class="fa fa-eye"></i> <span>Preview Laporan</span>
                 </button>
             </div>
         </div>

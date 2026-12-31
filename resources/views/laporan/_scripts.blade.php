@@ -97,6 +97,18 @@ $(function () {
         hideError($(this));
     });
 
+    /* ---------- Daftar divisi mengikuti outlet terpilih ---------- */
+    $('.rpt-division').each(function () {
+        var $division = $(this);
+        var $all = $division.find('option[data-outlet]').clone();
+        $division.closest('.rpt-modal').find('select[id^="outlet_"]').on('change', function () {
+            var outlet = $(this).val();
+            $division.find('option[data-outlet]').remove();
+            $division.append($all.filter(function () { return !outlet || String($(this).data('outlet')) === String(outlet); }));
+            $division.val('');
+        });
+    });
+
     /* ---------- Helper ---------- */
     function showError($modal, msg) { $modal.find('.rpt-error').text(msg).show(); }
     function hideError($modal) { $modal.find('.rpt-error').hide().text(''); }
@@ -113,6 +125,8 @@ $(function () {
         var outlet = $('#outlet_' + id).val();
         var kasir = $('#kasir_' + id).val();
         var promo = $('#promotion_' + id).val();
+        var division = $('#division_' + id).val();
+        if (division) { p.division_id = division; }
         if (outlet) { p.outlet_id = outlet; }
         if (kasir) { p.kasir_id = kasir; }
         if (promo) { p.promotion_id = promo; }
@@ -141,80 +155,14 @@ $(function () {
         return q ? base + (base.indexOf('?') > -1 ? '&' : '?') + q : base;
     }
 
-    function parseFileName(cd) {
-        var m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
-        if (m) { try { return decodeURIComponent(m[1]); } catch (e) {} }
-        m = /filename="?([^";]+)"?/i.exec(cd);
-        return m ? m[1] : null;
-    }
-
-    function setLoading($modal, loading) {
-        var $btn = $modal.find('.rpt-xls');
-        $btn.prop('disabled', loading);
-        $btn.find('i').attr('class', loading ? 'fa fa-spinner fa-spin' : 'fa fa-file-excel-o');
-        $btn.find('span').text(loading ? 'Memproses...' : 'Unduh Excel');
-        $modal.find('.rpt-loading-note').toggle(loading);
-    }
-
-    function errorMessage(status) {
-        if (status === 401 || status === 419) { return 'Sesi login berakhir. Muat ulang halaman lalu login kembali.'; }
-        if (status === 403) { return 'Anda tidak memiliki akses ke laporan ini.'; }
-        if (status === 404) { return 'Laporan tidak ditemukan.'; }
-        return 'Laporan gagal dibuat. Coba perkecil rentang tanggal atau ulangi beberapa saat lagi.';
-    }
-
-    function saveBlob(blob, name) {
-        if (window.navigator && window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, name); return; }
-        var url = window.URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.style.display = 'none';
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () { window.URL.revokeObjectURL(url); document.body.removeChild(a); }, 1500);
-    }
-
-    /* ---------- Unduh Excel (dengan indikator loading) ---------- */
+    /* ---------- Preview laporan (unduh dari dalam preview) ---------- */
     $(document).on('click', '.rpt-xls', function () {
-        var $btn = $(this);
-        var $modal = $btn.closest('.rpt-modal');
-        if ($btn.prop('disabled')) { return; }
-
+        var $modal = $(this).closest('.rpt-modal');
         hideError($modal);
         var invalid = validate($modal);
         if (invalid) { showError($modal, invalid); return; }
-
-        var params = collectParams($modal);
-        var url = buildUrl($btn.data('url'), params);
-
-        // Browser lama tanpa fetch: unduh biasa.
-        if (!window.fetch) { window.location.href = url; return; }
-
-        directDownload($modal, $btn, url);
+        window.ReportPreview.open(buildUrl($(this).data('url'), collectParams($modal)), $(this).data('title'));
     });
-
-    function directDownload($modal, $btn, url) {
-        setLoading($modal, true);
-
-        window.fetch(url, {
-            credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(function (res) {
-            var cd = res.headers.get('Content-Disposition') || '';
-            if (!res.ok) { throw { status: res.status }; }
-            if (!cd) { throw { status: 500 }; }
-            return res.blob().then(function (blob) {
-                return { blob: blob, name: parseFileName(cd) || ($btn.data('title') + '.xlsx') };
-            });
-        }).then(function (r) {
-            saveBlob(r.blob, r.name);
-            setLoading($modal, false);
-        }).catch(function (err) {
-            setLoading($modal, false);
-            showError($modal, errorMessage(err && err.status));
-        });
-    }
 
     /* ---------- Preview PDF (hanya muncul jika LAPORAN_SHOW_PDF=true) ---------- */
     $(document).on('click', '.rpt-pdf', function () {
@@ -222,7 +170,7 @@ $(function () {
         hideError($modal);
         var invalid = validate($modal);
         if (invalid) { showError($modal, invalid); return; }
-        window.open(buildUrl($(this).data('url'), collectParams($modal)), '_blank');
+        window.ReportPreview.open(buildUrl($(this).data('url'), collectParams($modal)));
     });
 });
 </script>

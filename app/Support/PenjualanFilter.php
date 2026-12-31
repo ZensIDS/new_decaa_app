@@ -7,6 +7,7 @@ use App\Models\PaymentMethod;
 use App\Models\Penjualan;
 use App\Models\RefundPenjualan;
 use App\Models\User;
+use App\Services\SaleFinanceReport;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -57,6 +58,7 @@ class PenjualanFilter
     public Carbon $end;
     public ?int $outletId = null;
     public ?int $kasirId = null;
+    public ?int $divisionId = null;
     /** '' = semua, 'tunai' = tanpa metode terdaftar, angka = payment_methods.id */
     public string $method = '';
     /** all | normal | retur */
@@ -156,6 +158,7 @@ class PenjualanFilter
         }
 
         $f->kasirId = self::requestedKasirId($request);
+        $f->divisionId = DivisionScope::requested($request);
 
         $method = trim((string) $request->input('metode', ''));
         $f->method = ($method === 'tunai' || ctype_digit($method)) ? $method : '';
@@ -194,6 +197,10 @@ class PenjualanFilter
 
         if ($this->outletId) {
             $query->where('penjualans.outlet_id', $this->outletId);
+        }
+
+        if ($this->divisionId) {
+            $query->where('penjualans.division_id', $this->divisionId);
         }
 
         if ($this->kasirId) {
@@ -297,8 +304,22 @@ class PenjualanFilter
             ->selectRaw('COALESCE(SUM(replacement_total), 0) AS pengganti')
             ->first();
 
+        // Angka pajak & piutang (nilai nota, sebelum retur); definisi sama dengan SaleFinanceReport.
+        $legacy = 'COALESCE(penjualans.dpp, 0) <= 0 AND COALESCE(penjualans.item_discount_total, 0) <= 0 AND COALESCE(penjualans.nota_discount_total, 0) <= 0';
+        $paid = "CASE WHEN COALESCE(penjualans.payment_status, 'lunas') = 'lunas' THEN $grand ELSE LEAST(COALESCE(penjualans.paid_amount, 0), $grand) END";
+        $tax = $this->query()
+            ->selectRaw("COALESCE(SUM(CASE WHEN $legacy THEN $grand ELSE penjualans.dpp END), 0) AS dpp")
+            ->selectRaw('COALESCE(SUM(penjualans.ppn_amount), 0) AS ppn')
+            ->selectRaw('COALESCE(SUM(penjualans.pph22_amount), 0) AS pph22')
+            ->selectRaw('COALESCE(SUM(penjualans.pph23_amount), 0) AS pph23')
+            ->selectRaw('COALESCE(SUM(penjualans.item_discount_total), 0) AS diskon_barang')
+            ->selectRaw('COALESCE(SUM(penjualans.nota_discount_total), 0) AS diskon_nota')
+            ->selectRaw("COALESCE(SUM($paid), 0) AS terbayar")
+            ->first();
+
         $subtotal = (float) $row->subtotal;
-        $potongan = (float) $row->diskon + (float) $row->promo + (float) $row->voucher;
+        $potongan = (float) $row->diskon + (float) $row->promo + (float) $row->voucher
+            + (float) $tax->diskon_barang + (float) $tax->diskon_nota;
 
         return [
             'transaksi' => (int) $row->trx,
@@ -308,6 +329,15 @@ class PenjualanFilter
             'voucher'   => (float) $row->voucher,
             'potongan'  => $potongan,
             'grand'     => (float) $row->grand,
+            'diskon_barang' => (float) $tax->diskon_barang,
+            'diskon_nota'   => (float) $tax->diskon_nota,
+            'dpp'       => (float) $tax->dpp,
+            'ppn'       => (float) $tax->ppn,
+            'pph22'     => (float) $tax->pph22,
+            'pph23'     => (float) $tax->pph23,
+            'bersih'    => (float) $tax->dpp - (float) $tax->pph22 - (float) $tax->pph23,
+            'terbayar'  => (float) $tax->terbayar,
+            'sisa'      => max(0, (float) $row->grand - (float) $tax->terbayar),
             'metode'    => $methods,
             'retur'     => [
                 'jumlah'    => (int) ($retur->jumlah ?? 0),
@@ -324,7 +354,12 @@ class PenjualanFilter
         $grand = 'COALESCE(penjualans.grand_total, penjualans.total - COALESCE(penjualans.discount, 0), 0)';
         $q = $this->query();
 
-        if ($by === 'shift') {
+        if ($by === 'divisi') {
+            $q->leftJoin('divisions', 'divisions.id', '=', 'penjualans.division_id')
+                ->leftJoin('outlets', 'outlets.id', '=', 'penjualans.outlet_id')
+                ->selectRaw("CONCAT(COALESCE(outlets.name, '-'), ' / ', COALESCE(divisions.name, '-')) AS nama")
+                ->groupBy(DB::raw("CONCAT(COALESCE(outlets.name, '-'), ' / ', COALESCE(divisions.name, '-'))"));
+        } elseif ($by === 'shift') {
             $q->leftJoin('cashier_shifts', 'cashier_shifts.id', '=', 'penjualans.cashier_shift_id')
                 ->selectRaw("COALESCE(cashier_shifts.name, '-') AS nama")
                 ->groupBy(DB::raw("COALESCE(cashier_shifts.name, '-')"));
@@ -361,6 +396,7 @@ class PenjualanFilter
         return [
             'outlets' => $outlets,
             'kasirs'  => $kasirs,
+            'divisions' => DivisionScope::options(),
             'methods' => PaymentMethod::orderBy('name')->get(['id', 'name']),
         ];
     }
@@ -374,6 +410,7 @@ class PenjualanFilter
             'tanggal_selesai' => $this->preset === 'custom' ? $this->end->toDateString() : null,
             'outlet_id'       => $this->outletId,
             'kasir_id'        => $this->kasirId,
+            'division_id'     => $this->divisionId,
             'metode'          => $this->method !== '' ? $this->method : null,
             'status'          => $this->status !== 'all' ? $this->status : null,
             'q'               => $this->search !== '' ? $this->search : null,

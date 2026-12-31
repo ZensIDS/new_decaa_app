@@ -57,7 +57,15 @@ $(function () {
     }, function (s, e) { start = s; end = e; load(false); });
     if (!LOCKED) $range.val(start.format(FMT_VIEW) + ' - ' + end.format(FMT_VIEW));
 
-    $('#dsOutlet').on('change', function () { load(false); });
+    var $divisi = $('#dsDivisi'), $semuaDivisi = $divisi.find('option[data-outlet]').clone();
+    $('#dsOutlet').on('change', function () {
+        var outlet = $(this).val();
+        $divisi.find('option[data-outlet]').remove();
+        $divisi.append($semuaDivisi.filter(function () { return !outlet || String($(this).data('outlet')) === String(outlet); }));
+        $divisi.val('');
+        load(false);
+    });
+    $divisi.on('change', function () { load(false); });
     $('#dsRefresh').on('click', function () { load(true); });
 
     /* ---------- Muat data ---------- */
@@ -73,6 +81,7 @@ $(function () {
                 tanggal_mulai: start.format(FMT_API),
                 tanggal_selesai: end.format(FMT_API),
                 outlet_id: $('#dsOutlet').val() || '',
+                division_id: $('#dsDivisi').val() || '',
                 refresh: fresh ? 1 : 0
             }
         }).done(function (d) {

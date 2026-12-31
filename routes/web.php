@@ -200,6 +200,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
 
     Route::get('/laporan/outlet/minimal-stock', [LaporanController::class, 'exportOutletMinimalStock'])->name('laporan.outlet.minimal-stock');
     Route::get('/laporan/outlet/penjualan', [LaporanController::class, 'exportOutletPenjualan'])->name('laporan.outlet.penjualan');
+    Route::get('/laporan/outlet/piutang', [LaporanController::class, 'exportOutletPiutang'])->name('laporan.outlet.piutang');
     Route::get('/laporan/outlet/rafaksi', [LaporanController::class, 'exportOutletRafaksi'])->name('laporan.outlet.rafaksi');
     Route::get('/laporan/outlet/retur', [LaporanController::class, 'exportOutletRetur'])->name('laporan.outlet.retur');
     Route::get('/laporan/outlet/all-stock', [LaporanController::class, 'exportOutletAllStock'])->name('laporan.outlet.all-stock');
@@ -339,6 +340,7 @@ Route::middleware(['role:admin-gudang|staff-outlet|kasir|owner|superadmin|admin'
     Route::get('/laporan/pdf/retur-outlet', [LaporanController::class, 'pdfReturOutlet'])->name('laporan.pdf.retur-outlet');
     Route::get('/laporan/pdf/outlet/minimal-stock', [LaporanController::class, 'pdfOutletMinimalStock'])->name('laporan.pdf.outlet.minimal-stock');
     Route::get('/laporan/pdf/outlet/penjualan', [LaporanController::class, 'pdfOutletPenjualan'])->name('laporan.pdf.outlet.penjualan');
+    Route::get('/laporan/pdf/outlet/piutang', [LaporanController::class, 'pdfOutletPiutang'])->name('laporan.pdf.outlet.piutang');
     Route::get('/laporan/pdf/outlet/rafaksi', [LaporanController::class, 'pdfOutletRafaksi'])->name('laporan.pdf.outlet.rafaksi');
     Route::get('/laporan/pdf/outlet/retur', [LaporanController::class, 'pdfOutletRetur'])->name('laporan.pdf.outlet.retur');
     Route::get('/laporan/pdf/outlet/all-stock', [LaporanController::class, 'pdfOutletAllStock'])->name('laporan.pdf.outlet.all-stock');

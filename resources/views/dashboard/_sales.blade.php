@@ -82,6 +82,14 @@
         <span class="label label-info" style="font-size:12px;"><i class="fa fa-lock"></i>
             {{ optional(($outlets ?? collect())->first())->name ?? 'Outlet Anda' }}</span>
     @endunless
+    @if(($divisions ?? collect())->isNotEmpty())
+        <select id="dsDivisi" class="form-control input-sm" style="width:auto; min-width:170px;">
+            <option value="">Semua Divisi</option>
+            @foreach($divisions as $division)
+                <option value="{{ $division->id }}" data-outlet="{{ $division->outlet_id }}">{{ \App\Support\DivisionScope::label($division) }}</option>
+            @endforeach
+        </select>
+    @endif
     @if($dateLocked)
         <span class="label label-warning" style="font-size:12px;" title="Periode kasir terkunci pada hari ini">
             <i class="fa fa-lock"></i> Hari ini &middot; {{ now()->format('d/m/Y') }}</span>

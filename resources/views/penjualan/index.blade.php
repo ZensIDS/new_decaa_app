@@ -61,12 +61,12 @@
             <a href="{{ route('penjualan.create') }}" class="btn btn-primary"><i class="fa fa-plus"></i> Buat Penjualan Baru</a>
             <a href="{{ route('cashier.history') }}" class="btn btn-info"><i class="fa fa-history"></i> History Kasir</a>
             <a href="{{ route('refundPenjualan.create') }}" class="btn btn-warning"><i class="fa fa-exchange"></i> Retur / Ganti Barang</a>
-            <a href="#" id="btnRekap" class="btn btn-success" title="Unduh rekap Excel sesuai filter aktif"><i class="fa fa-file-excel-o"></i> Download Rekap</a>
+            <a href="#" id="btnRekap" class="btn btn-success" title="Lihat rekap sesuai filter aktif"><i class="fa fa-eye"></i> Lihat Rekap</a>
         </div>
 
         {{-- Filter --}}
         @php
-            $advOpen = (! $bound && $filter->outletId) || $filter->kasirId || $filter->method !== '' || $filter->status !== 'all';
+            $advOpen = (! $bound && $filter->outletId) || $filter->divisionId || $filter->kasirId || $filter->method !== '' || $filter->status !== 'all';
         @endphp
         <div class="box box-primary pj-filter">
             <div class="box-body">
@@ -137,6 +137,17 @@
                                 @if ($bound)
                                     <div class="pj-hint">Anda hanya dapat melihat penjualan outlet sendiri.</div>
                                 @endif
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <div class="form-group">
+                                <label for="f-divisi">Divisi</label>
+                                <select id="f-divisi" class="form-control">
+                                    <option value="">Semua divisi</option>
+                                    @foreach ($options['divisions'] as $division)
+                                        <option value="{{ $division->id }}" data-outlet="{{ $division->outlet_id }}" @selected($filter->divisionId === (int) $division->id)>{{ \App\Support\DivisionScope::label($division) }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
                         <div class="col-md-3 col-sm-6">
@@ -222,6 +233,7 @@
         </div>
         <div style="margin-bottom:12px">
             <div id="sMetode"></div>
+            <div id="sPajak"></div>
             <div id="sRetur"></div>
         </div>
 
@@ -299,6 +311,7 @@ $(function () {
             p.tanggal_selesai = dp.endDate.format(FMT_API);
         }
         if (!BOUND && $('#f-outlet').val()) { p.outlet_id = $('#f-outlet').val(); }
+        if ($('#f-divisi').val()) { p.division_id = $('#f-divisi').val(); }
         if ($('#f-kasir').val())  { p.kasir_id = $('#f-kasir').val(); }
         if ($('#f-metode').val()) { p.metode = $('#f-metode').val(); }
         if ($('#f-status').val() && $('#f-status').val() !== 'all') { p.status = $('#f-status').val(); }
@@ -322,14 +335,14 @@ $(function () {
         loading(true);
         $('#sTrx, #sSubtotal, #sPotongan, #sGrand').html('&nbsp;');
         $('#sPotonganDetail').text('diskon + promo + voucher');
-        $('#sMetode').empty(); $('#sRetur').empty();
+        $('#sMetode').empty(); $('#sPajak').empty(); $('#sRetur').empty();
         if (summaryXhr) { summaryXhr.abort(); }
         summaryXhr = $.getJSON(URLS.summary, p).done(function (r) {
             loading(false);
             $('#sTrx').text(Number(r.transaksi).toLocaleString('id-ID'));
             $('#sSubtotal').text(rp(r.subtotal));
             $('#sPotongan').text(rp(r.potongan));
-            $('#sPotonganDetail').html('Diskon <b>' + rp(r.diskon) + '</b> · Promo <b>' + rp(r.promo) + '</b> · Voucher <b>' + rp(r.voucher) + '</b>');
+            $('#sPotonganDetail').html('Barang <b>' + rp(r.diskon_barang) + '</b> · Nota <b>' + rp(r.diskon_nota) + '</b> · Toko <b>' + rp(r.diskon) + '</b> · Promo <b>' + rp(r.promo) + '</b> · Voucher <b>' + rp(r.voucher) + '</b>');
             $('#sGrand').text(rp(r.grand));
             $('#pjPeriode').text(r.periode);
 
@@ -340,6 +353,12 @@ $(function () {
                     esc(m.metode) + ' <small class="text-muted" style="margin-left:6px">' + m.trx + ' nota</small><b>' + rp(m.total) + '</b></span>';
             });
             $('#sMetode').html(html);
+
+            var pajak = [['DPP', r.dpp], ['PPN', r.ppn], ['PPh 22', r.pph22], ['PPh 23', r.pph23],
+                ['Pendapatan bersih', r.bersih], ['Terbayar', r.terbayar], ['Sisa', r.sisa]];
+            $('#sPajak').html($.map(pajak, function (x) {
+                return '<span class="pj-chip">' + x[0] + '<b>' + rp(x[1]) + '</b></span>';
+            }).join(''));
 
             if (r.retur && r.retur.jumlah > 0) {
                 $('#sRetur').html('<span class="pj-retur"><i class="fa fa-exchange"></i> Retur / ganti barang pada nota di periode ini: <b>' + r.retur.jumlah +
@@ -412,7 +431,19 @@ $(function () {
 
     $('#btnApply').on('click', applyFilter);
     $('#f-q').on('keydown', function (e) { if (e.which === 13) { e.preventDefault(); applyFilter(); } });
-    $('#f-outlet, #f-kasir, #f-metode, #f-status').on('change', applyFilter);
+    /* Daftar divisi mengikuti outlet terpilih. */
+    var $divisi = $('#f-divisi'), $semuaDivisi = $divisi.find('option[data-outlet]').clone();
+    function filterDivisi() {
+        var outlet = BOUND ? '' : $('#f-outlet').val(), current = $divisi.val();
+        $divisi.find('option[data-outlet]').remove();
+        $divisi.append($semuaDivisi.filter(function () { return !outlet || String($(this).data('outlet')) === String(outlet); }));
+        $divisi.val(current);
+        if ($divisi.val() === null) { $divisi.val(''); }
+    }
+    filterDivisi();
+    $('#f-outlet').on('change', filterDivisi);
+
+    $('#f-outlet, #f-divisi, #f-kasir, #f-metode, #f-status').on('change', applyFilter);
 
     $('#f-preset').on('change', function () {
         var custom = $(this).val() === 'custom';
@@ -430,48 +461,15 @@ $(function () {
         $('#f-q').val('');
         $('#f-kasir, #f-metode').val('').trigger('change.select2');
         $('#f-status').val('all');
-        if (!BOUND) { $('#f-outlet').val('').trigger('change.select2'); }
+        $('#f-divisi').val('');
+        if (!BOUND) { $('#f-outlet').val('').trigger('change.select2'); filterDivisi(); }
         applyFilter();
     });
 
-    /* ---------- Download Rekap (Excel, filter aktif) ---------- */
-    function fileNameFrom(cd) {
-        var m = /filename\*=UTF-8''([^;]+)/i.exec(cd || '');
-        if (m) { try { return decodeURIComponent(m[1]); } catch (e) {} }
-        m = /filename="?([^";]+)"?/i.exec(cd || '');
-        return m ? m[1] : 'Rekap-Penjualan.xlsx';
-    }
+    /* ---------- Preview Rekap (Excel, filter aktif) ---------- */
     $('#btnRekap').on('click', function (e) {
         e.preventDefault();
-        var $b = $(this);
-        if ($b.hasClass('disabled')) { return; }
-        var html = $b.html();
-        $b.addClass('disabled').html('<i class="fa fa-spinner fa-spin"></i> Menyiapkan Excel…');
-
-        fetch(URLS.rekap + '?' + $.param(params()), {
-            credentials: 'same-origin',
-            headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
-        }).then(function (res) {
-            if (!res.ok) {
-                return res.text().then(function (t) {
-                    var msg = 'Gagal membuat rekap (kode ' + res.status + ').';
-                    try { msg = JSON.parse(t).message || msg; } catch (err) {}
-                    throw new Error(msg);
-                });
-            }
-            var name = fileNameFrom(res.headers.get('Content-Disposition'));
-            return res.blob().then(function (blob) { return {blob: blob, name: name}; });
-        }).then(function (f) {
-            var url = URL.createObjectURL(f.blob);
-            var a = document.createElement('a');
-            a.href = url; a.download = f.name;
-            document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        }).catch(function (err) {
-            alert(err.message || 'Gagal membuat rekap.');
-        }).then(function () {
-            $b.removeClass('disabled').html(html);
-        });
+        window.ReportPreview.open(URLS.rekap + '?' + $.param(params()), 'Rekap Penjualan');
     });
 
     loadSummary(params());

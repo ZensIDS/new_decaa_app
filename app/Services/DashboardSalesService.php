@@ -39,14 +39,19 @@ class DashboardSalesService
 
     protected const METHOD = "COALESCE(payment_methods.name, penjualans.payment_method_name, 'Tunai')";
 
+    /** Divisi yang berlaku; null = semua. */
+    private ?array $divisionIds = null;
+
     /**
      * Payload lengkap untuk dashboard. Di-cache pendek per (periode, outlet).
      */
-    public function payload(Carbon $start, Carbon $end, ?int $outletId, bool $fresh = false, bool $withComparison = true): array
+    public function payload(Carbon $start, Carbon $end, ?int $outletId, bool $fresh = false, bool $withComparison = true, ?array $divisionIds = null): array
     {
         // $withComparison=false (kasir): tanpa angka kemarin, periode sebelumnya, dan tren.
         // Kunci cache dibedakan supaya payload kasir tidak tertukar dengan payload role lain.
-        $key = 'dashboard.sales.'.md5($start->toDateTimeString().'|'.$end->toDateTimeString().'|'.($outletId ?? 'all').($withComparison ? '' : '|nocmp'));
+        $this->divisionIds = $divisionIds;
+        // Divisi ikut kunci cache supaya data tidak tertukar antar user yang dibatasi.
+        $key = 'dashboard.sales.'.md5($start->toDateTimeString().'|'.$end->toDateTimeString().'|'.($outletId ?? 'all').($withComparison ? '' : '|nocmp').($divisionIds === null ? '' : '|div:'.implode(',', $divisionIds)));
 
         if ($fresh) {
             Cache::forget($key);
@@ -130,7 +135,8 @@ class DashboardSalesService
             })
             ->where('penjualans.created_at', '>=', $start)
             ->where('penjualans.created_at', '<=', $end)
-            ->when($outletId, fn ($q) => $q->where('penjualans.outlet_id', $outletId));
+            ->when($outletId, fn ($q) => $q->where('penjualans.outlet_id', $outletId))
+            ->when($this->divisionIds !== null, fn ($q) => $q->whereIn('penjualans.division_id', $this->divisionIds));
     }
 
     /** Retur atas nota-nota di periode (barang yang dikurangkan dari omzet). */
@@ -145,7 +151,8 @@ class DashboardSalesService
             ->where('penjualans.created_at', '>=', $start)
             ->where('penjualans.created_at', '<=', $end)
             ->where('refund_penjualans.created_at', '<=', $end)
-            ->when($outletId, fn ($q) => $q->where('penjualans.outlet_id', $outletId));
+            ->when($outletId, fn ($q) => $q->where('penjualans.outlet_id', $outletId))
+            ->when($this->divisionIds !== null, fn ($q) => $q->whereIn('penjualans.division_id', $this->divisionIds));
     }
 
     /** Retur yang punya barang pengganti, dibuat di periode (dihitung sebagai penjualan). */
@@ -158,7 +165,8 @@ class DashboardSalesService
             ->where('refund_penjualans.replacement_total', '>', 0)
             // Tahap 4C.0: retur atas nota yang sudah dihapus tidak dihitung.
             ->where(fn ($q) => $q->whereNull('penjualans.id')->orWhereNull('penjualans.deleted_at'))
-            ->when($outletId, fn ($q) => $q->where('refund_penjualans.outlet_id', $outletId));
+            ->when($outletId, fn ($q) => $q->where('refund_penjualans.outlet_id', $outletId))
+            ->when($this->divisionIds !== null, fn ($q) => $q->whereIn('penjualans.division_id', $this->divisionIds));
     }
 
     /* ------------------------------------------------------------------

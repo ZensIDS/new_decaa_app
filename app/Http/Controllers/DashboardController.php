@@ -15,6 +15,7 @@ use App\Models\RequestOrderItem;
 use App\Models\Stock;
 use App\Models\Supplier;
 use App\Services\DashboardSalesService;
+use App\Support\DivisionScope;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
 use Carbon\Carbon;
@@ -42,6 +43,7 @@ class DashboardController extends Controller
             // kasir: periode dashboard dikunci hari ini (dipaksa juga di salesData()).
             'dateLocked'   => PenjualanFilter::isDateLocked($user),
             'outlets'      => $showSales ? OutletAccess::outlets() : collect(),
+            'divisions'    => $showSales ? DivisionScope::options() : collect(),
         ];
 
         if (! $showGudang) {
@@ -251,7 +253,7 @@ class DashboardController extends Controller
         }
 
         return response()->json(
-            $service->payload($start->copy()->startOfDay(), $end->copy()->endOfDay(), $outletId, $request->boolean('refresh'), ! $dateLocked)
+            $service->payload($start->copy()->startOfDay(), $end->copy()->endOfDay(), $outletId, $request->boolean('refresh'), ! $dateLocked, DivisionScope::ids($request))
         );
     }
 

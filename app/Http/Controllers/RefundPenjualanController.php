@@ -33,6 +33,15 @@ class RefundPenjualanController extends Controller
             $query->where('outlet_id', $outletId);
         }
 
+        // User ber-divisi: retur atas nota divisinya, atau retur tanpa nota buatannya sendiri.
+        $divisionIds = $request->user()->assignedDivisionIds();
+        if ($divisionIds !== null) {
+            $query->where(function ($scope) use ($divisionIds, $request) {
+                $scope->whereHas('penjualan', fn ($sale) => $sale->whereIn('division_id', $divisionIds))
+                    ->orWhere(fn ($own) => $own->whereNull('penjualan_id')->where('user_id', $request->user()->id));
+            });
+        }
+
         return view('refundPenjualans.index', ['refundPenjualans' => $query->get()]);
     }
 
@@ -57,8 +66,10 @@ class RefundPenjualanController extends Controller
         $outletId = OutletAccess::id($request);
         $search = trim((string) $request->input('search', ''));
 
+        $divisionIds = $request->user()->assignedDivisionIds();
         $sales = Penjualan::with(['items.product', 'items.ownerStock'])
             ->where('outlet_id', $outletId)
+            ->when($divisionIds !== null, fn ($query) => $query->whereIn('division_id', $divisionIds))
             ->where(function ($query) {
                 $query->where('status', 'paid')->orWhereNull('status');
             })
@@ -250,9 +261,11 @@ class RefundPenjualanController extends Controller
             $refund = DB::transaction(function () use ($request, $data, $outletId, $calculator, $stockService) {
                 $sale = null;
                 if (! empty($data['penjualan_id'])) {
+                    $divisionIds = $request->user()->assignedDivisionIds();
                     $sale = Penjualan::query()
                         ->whereKey($data['penjualan_id'])
                         ->where('outlet_id', $outletId)
+                        ->when($divisionIds !== null, fn ($query) => $query->whereIn('division_id', $divisionIds))
                         ->where(function ($query) {
                             $query->where('status', 'paid')->orWhereNull('status');
                         })
@@ -552,6 +565,15 @@ class RefundPenjualanController extends Controller
         $outletId = OutletAccess::id(request(), false);
         if ($outletId && (int) $outletId !== (int) $refundPenjualan->outlet_id) {
             abort(403);
+        }
+
+        $user = request()->user();
+        $divisionIds = $user->assignedDivisionIds();
+        if ($divisionIds !== null) {
+            $allowed = $refundPenjualan->penjualan_id
+                ? in_array($refundPenjualan->penjualan?->division_id, $divisionIds)
+                : (int) $refundPenjualan->user_id === (int) $user->id;
+            abort_unless($allowed, 403);
         }
     }
 }

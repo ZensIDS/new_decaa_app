@@ -7,15 +7,16 @@
         'cashiers' => $cashiers,
         'outlets'  => $outlets,
         'rafaksis' => $rafaksis,
+        'divisions' => $divisions,
         'notes'    => [
             'Penjualan yang diretur tidak dihitung sebagai penjualan; barang pengganti tetap dihitung sebagai penjualan.',
             \App\Support\LaporanCatalog::showPdf()
                 ? 'Semua laporan dapat dipratinjau sebagai PDF atau diunduh sebagai Excel (.xlsx).'
-                : 'Semua laporan diunduh sebagai Excel (.xlsx).',
+                : 'Semua laporan dapat dipratinjau, lalu diunduh sebagai Excel (.xlsx).',
         ],
     ])
 @endsection
 
 @section('page-script')
-    @include('laporan._scripts')
+@include('laporan._scripts')
 @endsection

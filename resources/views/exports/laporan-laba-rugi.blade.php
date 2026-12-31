@@ -3,15 +3,15 @@
         <tr>
             <th colspan="3">Pendapatan</th>
         </tr>
-        @foreach ($kas as $item)
+        @foreach ($pendapatan as $item)
             <tr>
-                <td>{{ $item->name }}</td>
+                <td>{{ $item['nama'] }}</td>
                 <td></td>
-                <td>@currency($item->penjualan->sum('total'))</td>
+                <td>@currency($item['bersih'])</td>
             </tr>
         @endforeach
         <tr>
-            <th>Total Pendapatan</th>
+            <th>Total Pendapatan Bersih (DPP - PPh)</th>
             <td></td>
             <td>@currency($total_penjualan)</td>
         </tr>
@@ -22,7 +22,7 @@
         </tr>
         @foreach ($pengeluaran as $item)
             <tr>
-                <td>{{ $item->category->name }} - {{ $item->kas->name }}</td>
+                <td>{{ $item->category->name ?? '-' }} - {{ $item->kas->name ?? '-' }}</td>
                 <td>@currency($item->jumlah)</td>
                 <td></td>
             </tr>
@@ -33,9 +33,19 @@
             <td></td>
         </tr>
         <tr>
+            <td>Total Refund</td>
+            <td>@currency($total_refund)</td>
+            <td></td>
+        </tr>
+        <tr>
             <th>Laba/Rugi</th>
             <td></td>
             <td>@currency($laba_rugi)</td>
+        </tr>
+        <tr>
+            <td>PPN dipungut (bukan pendapatan)</td>
+            <td>@currency($total_ppn)</td>
+            <td></td>
         </tr>
     </tbody>
 </table>

@@ -53,6 +53,8 @@ use App\Services\OutletLaporanService;
 use App\Support\LaporanCatalog;
 use App\Support\OutletAccess;
 use App\Support\PenjualanFilter;
+use App\Support\DivisionScope;
+use App\Exports\OutletPiutangExport;
 use App\Support\ReportQuery;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -82,6 +84,7 @@ class LaporanController extends Controller
                 ->orderBy('name')
                 ->get(),
             'outlets' => OutletAccess::outlets(),
+            'divisions' => DivisionScope::options(),
             'rafaksis' => \App\Models\Promotion::query()->orderByDesc('start_at')->orderBy('name')->get(),
         ]);
     }
@@ -240,8 +243,12 @@ class LaporanController extends Controller
         return Excel::download(new PengeluaranExport, 'laporan-pengeluaran.xlsx');
     }
 
-    public function exportLabaRugi()
+    public function exportLabaRugi(Request $request)
     {
+        // Laba rugi mencakup seluruh usaha: tidak untuk role outlet atau user yang dibatasi divisi.
+        abort_unless(in_array($request->user()->role, ['superadmin', 'admin', 'owner'], true), 403);
+        abort_if($request->user()->assignedDivisionIds() !== null, 403);
+
         return Excel::download(new LabaRugiExport, 'laporan-laba-rugi.xlsx');
     }
 
@@ -257,6 +264,25 @@ class LaporanController extends Controller
         $export = new OutletPenjualanExport($request);
 
         return Excel::download($export, $export->fileName());
+    }
+
+    public function exportOutletPiutang(Request $request)
+    {
+        $export = new OutletPiutangExport($request);
+
+        return Excel::download($export, $export->downloadName());
+    }
+
+    public function pdfOutletPiutang(Request $request)
+    {
+        ReportQuery::preparePdf();
+        $data = app(OutletLaporanService::class)->receivables($request);
+        ReportQuery::guardPdfRows($data['rows']->count());
+        $data['settings'] = $this->getSettings();
+
+        return Pdf::loadView('exports.pdf.outlet.piutang', $data)
+            ->setPaper('a4', 'landscape')
+            ->stream('Laporan_Piutang.pdf');
     }
 
     public function exportOutletRafaksi(Request $request)
