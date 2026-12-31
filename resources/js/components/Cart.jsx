@@ -5,7 +5,8 @@ import Swal from "sweetalert2";
 import Barcodes from "./Barcodes.jsx";
 import CartTable from "./CartTable";
 import Gallery from "./Gallery";
-import { parseIdNumber } from "../utils";
+import CameraScanner from "./CameraScanner";
+import { formatRupiah, parseIdNumber } from "../utils";
 import { calculateSale } from "../sale-tax";
 import { showNotaPreview } from "../nota-preview";
 import DiscountTaxPanel, { emptyAdjustment } from "./DiscountTaxPanel";
@@ -95,6 +96,7 @@ const Cart = () => {
     const searchRef = useRef(null);
     const [holdList, setHoldList] = useState(null);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [cameraOpen, setCameraOpen] = useState(false);
     const [split, setSplit] = useState(() => window.matchMedia(SPLIT_QUERY).matches);
     useEffect(() => {
         const media = window.matchMedia(SPLIT_QUERY);
@@ -739,12 +741,21 @@ const Cart = () => {
                     </div>
                 </div>
             )}
+            {cameraOpen && (
+                <CameraScanner
+                    onScan={(code) => { setErrorMessage(""); addToCart(code); }}
+                    onClose={() => setCameraOpen(false)}
+                    error={errorMessage}
+                    status={`${cart.reduce((sum, item) => sum + Number(item.pivot.qty || 0), 0)} barang \u2022 ${formatRupiah(grandTotal)}`}
+                />
+            )}
             <div className="col-md-12 pos-cashier-column">
                 <Barcodes
                     barcode={barcode}
                     handleScanBarcode={handleScanBarcode}
                     handleOnChangeBarcode={(event) => setBarcode(event.target.value)}
                     inputRef={barcodeRef}
+                    onCamera={() => { setErrorMessage(""); setCameraOpen(true); }}
                     onSearch={() => { setProductModalOpen(true); loadProducts(search, true); }}
                 />
                 <div className="pos-cashier-details">

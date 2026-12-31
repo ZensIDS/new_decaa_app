@@ -50,8 +50,8 @@
 - [x] Menu ⋮: jenis nota, printer, preview
 
 ### Tahap 5: Scan kamera
-- [ ] Scan beruntun dengan bunyi "bip"
-- [ ] Cegah barang terhitung dobel
+- [x] Scan beruntun dengan bunyi "bip"
+- [x] Cegah barang terhitung dobel
 
 ### Tahap 6: Cetak struk asli
 - [ ] Struk ESC/POS untuk 58mm dan 80mm
@@ -69,3 +69,4 @@
 - 31 Des 2026: Tahap 2 ditulis, menunggu build dan tes di HP serta tablet. Popup Bayar versi dasar sudah berfungsi (dirapikan di Tahap 3). Hold di layar sentuh menyusul di Tahap 4.
 - 31 Des 2026: Tahap 3 ditulis, menunggu build dan tes. Nominal non-tunai otomatis sama dengan total.
 - 31 Des 2026: Tahap 4 ditulis, menunggu build dan tes. Tombol sambung printer di menu ⋮ dikerjakan di Tahap 6.
+- 31 Des 2026: Tahap 5 ditulis, menunggu build dan tes kamera di HP.

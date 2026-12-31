@@ -1,5 +1,8 @@
 /* Laptop: tampilan tetap seperti semula. */
 .pos-touch { display: none; }
+.pos-scanner { position: fixed; inset: 0; z-index: 1045; display: flex; flex-direction: column; background: #000; }
+.pos-scanner video { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
+.pos-scanner-info { background: #fff; padding: 12px; text-align: center; }
 .pos-dialog { position: fixed; inset: 0; z-index: 1040; background: rgba(0,0,0,.45); padding: 5vh 12px; overflow-y: auto; }
 .pos-dialog > div { max-width: 420px; margin: 0 auto; background: #fff; border-radius: 6px; padding: 14px; }
 .pos-dialog .btn { min-height: 46px; margin-bottom: 8px; white-space: normal; }
@@ -8,7 +11,7 @@
 @media (max-width: 1199px), (pointer: coarse) {
     .pos-mode .content { padding: 8px; }
     .pos-mode .pos-hint, .pos-mode .pos-pay-sheet > p.small { display: none; }
-    .pos-mode .pos-search-button { display: block; margin: 6px 0; }
+    .pos-mode .pos-search-button, .pos-mode .pos-camera-button { display: block; margin: 6px 0; min-height: 44px; }
     .pos-mode .pos-paybar { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; flex: 0 0 auto; }
     .pos-paybar .alert { width: 100%; margin: 0; }
     .pos-paybar .btn { min-height: 52px; }

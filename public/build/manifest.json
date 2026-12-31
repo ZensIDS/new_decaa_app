@@ -3,14 +3,14 @@
     "file": "assets/nota-preview-eca65cdf.js"
   },
   "resources/js/pos.css": {
-    "file": "assets/pos-67e6b894.css",
+    "file": "assets/pos-f34b8658.css",
     "src": "resources/js/pos.css"
   },
   "resources/js/pos.js": {
     "css": [
-      "assets/pos-67e6b894.css"
+      "assets/pos-f34b8658.css"
     ],
-    "file": "assets/pos-f02bcf95.js",
+    "file": "assets/pos-a4c8dd6e.js",
     "imports": [
       "_nota-preview-eca65cdf.js"
     ],
