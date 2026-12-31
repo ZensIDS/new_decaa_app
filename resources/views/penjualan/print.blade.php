@@ -94,9 +94,8 @@
 <body>
     <div class="center">
         <img class="store-logo" src="{{ asset('img/logo.png') }}" alt="{{ $penjualan->outlet?->name ?? 'LUWES' }}">
-        <div class="store-name">{{ $penjualan->outlet?->name ?? 'LUWES' }}</div>
-        @if ($penjualan->outlet?->alamat)<div class="small">{{ $penjualan->outlet->alamat }}</div>@endif
-        @if ($penjualan->outlet?->desc)<div class="small">{{ $penjualan->outlet->desc }}</div>@endif
+        <div class="store-name">DECAA HARDWARE</div>
+        <div class="small">Jl. Letjend. R. Soeprapto, Sidoharjo, Pacitan</div>
     </div>
 
     <hr>
@@ -104,7 +103,6 @@
     <table class="meta small">
         <tr><td>No. Struk</td><td>{{ $penjualan->code }}</td></tr>
         <tr><td>Tanggal</td><td>{{ optional($penjualan->created_at)->format('d/m/Y H:i') }}</td></tr>
-        <tr><td>Kassa</td><td>{{ $penjualan->kasir?->name ?? '—' }}</td></tr>
         <tr><td>Kasir</td><td>{{ $penjualan->cashierShift?->name ?? 'Kasir' }}</td></tr>
         <tr><td>Jam Cetak</td><td>{{ now()->format('H:i:s') }}</td></tr>
         <tr><td>Tgl Cetak</td><td>{{ now()->format('d/m/Y') }}</td></tr>
@@ -143,7 +141,7 @@
         <tr><td class="label">Subtotal</td><td class="value">@currency($subtotalBeforePromotion - $penjualan->item_discount_total)</td></tr>
         @if ($promotionTotal > 0)<tr><td class="label">Diskon Rafaksi</td><td class="value">-@currency($promotionTotal)</td></tr>@endif
         @if ($voucherTotal > 0)<tr><td class="label">Voucher</td><td class="value">-@currency($voucherTotal)</td></tr>@endif
-        @if ($penjualan->nota_discount_total > 0)<tr><td class="label">Diskon</td><td class="value">-@currency($penjualan->nota_discount_total)</td></tr>@endif
+        @if ($penjualan->nota_discount_total > 0)<tr><td class="label">Diskon Tambahan</td><td class="value">-@currency($penjualan->nota_discount_total)</td></tr>@endif
         @if ($penjualan->use_tax)
             <tr><td class="label">PPN {{ $penjualan->ppn_rate + 0 }}%</td><td class="value">@currency($penjualan->ppn_amount)</td></tr>
             @if ($penjualan->pph22_amount > 0)<tr><td class="label">PPh 22</td><td class="value">-@currency($penjualan->pph22_amount)</td></tr>@endif
@@ -172,7 +170,7 @@
     @else
         <div class="center footer-msg"><div>Terima Kasih Atas Kunjungan Anda</div></div>
     @endif
-    <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @decaahardware.id</div>
+    <div class="follow">Follow Us <svg style="width:1.1em;height:1.1em;vertical-align:-0.2em" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="#000" stroke="none"/></svg> @mmccomputerpacitan</div>
 
     @php
         // Akun hanya-lihat tidak boleh masuk kasir POS: kembali ke detail nota.
