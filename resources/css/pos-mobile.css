@@ -16,7 +16,6 @@
     .pos-paybar .alert { width: 100%; margin: 0; }
     .pos-paybar .btn { min-height: 52px; }
     .pos-paybar .btn-default { flex: 1; }
-    .pos-mode .pos-pay-sheet .pos-nota-bar { display: none !important; }
     .pos-paybar .btn-success { flex: 1 0 100%; font-size: 18px; font-weight: 700; }
 
     .pos-mode .pos-pay-sheet { display: none; }

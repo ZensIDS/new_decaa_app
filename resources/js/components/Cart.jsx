@@ -6,6 +6,7 @@ import Barcodes from "./Barcodes.jsx";
 import CartTable from "./CartTable";
 import Gallery from "./Gallery";
 import CameraScanner from "./CameraScanner";
+import { connectPrinter, hasPrinter, printReceipt } from "../printer";
 import { formatRupiah, parseIdNumber } from "../utils";
 import { calculateSale } from "../sale-tax";
 import { showNotaPreview } from "../nota-preview";
@@ -95,8 +96,10 @@ const Cart = () => {
     const addQueueRef = useRef(Promise.resolve());
     const searchRef = useRef(null);
     const [holdList, setHoldList] = useState(null);
-    const [menuOpen, setMenuOpen] = useState(false);
+    const [recentSales, setRecentSales] = useState(null);
     const [cameraOpen, setCameraOpen] = useState(false);
+    // Ukuran kertas diatur di menu Setting Printer (sidebar), diingat per perangkat.
+    const [paper] = useState(() => window.localStorage.getItem("pos-paper") || "58");
     const [split, setSplit] = useState(() => window.matchMedia(SPLIT_QUERY).matches);
     useEffect(() => {
         const media = window.matchMedia(SPLIT_QUERY);
@@ -549,7 +552,7 @@ const Cart = () => {
                 title: "Penjualan tersimpan",
                 text: `Transaksi ${completedSale.code} berhasil disimpan. Pilih tindakan berikutnya.`,
                 showCancelButton: true,
-                confirmButtonText: "Cetak",
+                confirmButtonText: "Print",
                 cancelButtonText: "Transaksi Baru",
                 allowOutsideClick: false,
                 allowEscapeKey: false,
@@ -558,7 +561,8 @@ const Cart = () => {
                 resetCheckoutState();
                 if (result.isConfirmed) {
                     printCompletedSale(completedSale.print);
-                } else {
+                } else if (!hasPrinter()) {
+                    // Muat ulang akan memutus printer, jadi dilewati saat printer terhubung.
                     window.location.reload();
                 }
             });
@@ -574,17 +578,44 @@ const Cart = () => {
         });
     };
 
-    const printCompletedSale = (printUrl) => {
-        if (!printUrl || isPrintingReceipt) return;
+    const closeDialog = () => { setHoldList(null); setRecentSales(null); };
 
-        setIsPrintingReceipt(true);
-        // Pakai halaman struk yang sama persis dengan reprint (/penjualan/{id}/print)
-        // dalam mode auto: halaman itu memanggil dialog print setelah selesai dimuat,
-        // lalu kembali ke kasir setelah dicetak atau dibatalkan. Hanya path yang dipakai
-        // supaya tetap satu origin/sesi dengan halaman kasir.
+    const openRecentSales = () => {
+        axios.get(`/outlet/${outlet.id}/cashier/sales`, { headers: { Accept: "application/json" } })
+            .then((response) => setRecentSales(response.data || []))
+            .catch(() => setErrorMessage("Daftar transaksi tidak dapat dimuat."));
+    };
+
+    // Struk 58/80mm dikirim langsung ke printer. Nota A4 dan laptop tetap lewat dialog print.
+    const useBluetooth = (type) => window.matchMedia("(pointer: coarse)").matches && String(type || "").startsWith("struk");
+
+    const openPrintPage = (printUrl) => {
         const url = new URL(printUrl, window.location.origin);
         url.searchParams.set("auto", "1");
         window.location.href = url.pathname + url.search;
+    };
+
+    const printCompletedSale = async (printUrl, saleNota = notaType, connectType) => {
+        if (!printUrl) return;
+        if (!useBluetooth(saleNota)) return openPrintPage(printUrl);
+
+        try {
+            if (connectType) await connectPrinter(connectType);
+            await printReceipt(printUrl, paper);
+        } catch (error) {
+            const result = await Swal.fire({
+                icon: "warning",
+                title: "Belum tercetak",
+                text: error.message,
+                showDenyButton: true,
+                showCancelButton: true,
+                confirmButtonText: "Printer Classic",
+                denyButtonText: "Printer LE",
+                cancelButtonText: "Lewati",
+            });
+            if (result.isConfirmed) return printCompletedSale(printUrl, saleNota, "serial");
+            if (result.isDenied) return printCompletedSale(printUrl, saleNota, "ble");
+        }
     };
 
     useEffect(() => {
@@ -626,7 +657,7 @@ const Cart = () => {
             if (event.key === "Escape") {
                 setProductModalOpen(false);
                 setHoldList(null);
-                setMenuOpen(false);
+                setRecentSales(null);
                 focusBarcode();
             }
         };
@@ -712,32 +743,24 @@ const Cart = () => {
                     {!productsLoading && <Gallery products={products} addProductToCart={addToCart} />}
                 </aside>
             )}
-            {(holdList || menuOpen) && (
-                <div className="pos-dialog" role="dialog" aria-modal="true" onClick={() => { setHoldList(null); setMenuOpen(false); }}>
+            {(holdList || recentSales) && (
+                <div className="pos-dialog" role="dialog" aria-modal="true" onClick={closeDialog}>
                     <div onClick={(event) => event.stopPropagation()}>
-                        <h4>{holdList ? "Daftar Hold" : "Menu"}</h4>
+                        <h4>{holdList ? "Daftar Hold" : "Cetak Ulang"}</h4>
                         {holdList?.map((entry) => (
                             <button type="button" key={`${entry.name}-${entry.customer}`} className="btn btn-default btn-block" onClick={() => restoreHold(entry)}>
                                 <b>{entry.name}</b><br />
                                 <small>{customers.find((item) => String(item.id) === String(entry.customer))?.name || "Customer Umum"}</small>
                             </button>
                         ))}
-                        {menuOpen && (
-                            <>
-                                <div onClick={(event) => { if (event.target.tagName === "BUTTON") setMenuOpen(false); }}>{notaControls}</div>
-                                <button
-                                    type="button"
-                                    className="btn btn-default btn-block"
-                                    onClick={() => {
-                                        const lastSale = window.localStorage.getItem("last-pos-sale");
-                                        if (lastSale) window.location.href = `/penjualan/${lastSale}/print`;
-                                    }}
-                                >
-                                    Cetak ulang transaksi terakhir
-                                </button>
-                            </>
-                        )}
-                        <button type="button" className="btn btn-link btn-block" onClick={() => { setHoldList(null); setMenuOpen(false); }}>Tutup</button>
+                        {recentSales && !recentSales.length && <p className="text-muted">Belum ada transaksi di sesi ini.</p>}
+                        {recentSales?.map((entry) => (
+                            <button type="button" key={entry.id} className="btn btn-default btn-block" onClick={() => { closeDialog(); printCompletedSale(entry.print, entry.nota_type); }}>
+                                <b>{entry.code}</b> &bull; {formatRupiah(entry.total)}<br />
+                                <small>{entry.time} &bull; {entry.customer} &bull; Print</small>
+                            </button>
+                        ))}
+                        <button type="button" className="btn btn-link btn-block" onClick={closeDialog}>Tutup</button>
                     </div>
                 </div>
             )}
@@ -777,16 +800,16 @@ const Cart = () => {
                                     ppnRate={taxConfig.ppnRate}
                                     pph22Min={taxConfig.pph22Min}
                                 />
-                                {notaControls}
                             </>
                         )}
                         extraActions={(
                             <>
                                 <button type="button" className="btn btn-default" onClick={holdTransaction} disabled={!cart.length}>Hold</button>
                                 <button type="button" className="btn btn-default" onClick={recallTransaction}>Daftar Hold</button>
-                                <button type="button" className="btn btn-default" onClick={() => setMenuOpen(true)} aria-label="Menu lainnya">&#8942;</button>
+                                <button type="button" className="btn btn-default" onClick={openRecentSales}>Cetak Ulang</button>
                             </>
                         )}
+                        notaPanel={notaControls}
                         customers={customers}
                         customerId={customerId}
                         setCustomerId={setCustomerId}

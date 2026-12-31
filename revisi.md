@@ -14,7 +14,7 @@
 - Semua aksi punya tombol sentuh di layar. Shortcut F2–F10 tetap ada untuk laptop.
 - Scan barcode hanya memakai kamera.
 - Printer: thermal Bluetooth, tanpa aplikasi pihak ketiga, memakai Web Serial di Chrome Android dengan HTTPS.
-- Jenis nota diatur di menu ⋮.
+- Jenis nota dipilih di layar Bayar; printer diatur di menu sidebar Setting Printer.
 
 ## Dikonfirmasi
 
@@ -22,6 +22,8 @@
 - "Tombol fisik" berarti tombol sentuh di layar.
 - Kertas 58mm dan 80mm, dipilih per perangkat.
 - Printer: Blueprint dan beberapa merek China lain.
+
+- Cetak ulang hanya untuk sesi kasir yang sedang buka; setelah tutup kasir tidak bisa diakses kasir.
 
 ## Belum Diketahui
 
@@ -54,8 +56,14 @@
 - [x] Cegah barang terhitung dobel
 
 ### Tahap 6: Cetak struk asli
-- [ ] Struk ESC/POS untuk 58mm dan 80mm
-- [ ] Sambungkan ke tombol Cetak, termasuk cetak ulang transaksi terakhir
+- [x] Struk ESC/POS untuk 58mm dan 80mm
+- [x] Sambungkan ke tombol Cetak, termasuk cetak ulang transaksi terakhir
+
+### Tahap 6b: Setting Printer
+- [x] Menu "Setting Printer" di layar kasir: hubungkan, ukuran kertas, tes cetak
+- [x] Jenis nota dipilih di layar Bayar, sebelum Proses
+- [x] Setelah Proses, tombol Print langsung mencetak
+- [x] Daftar transaksi terakhir untuk cetak ulang
 
 ### Tahap 7: Uji coba
 - [ ] Tes tunai, non-tunai, voucher, dan hold di HP serta tablet
@@ -70,3 +78,6 @@
 - 31 Des 2026: Tahap 3 ditulis, menunggu build dan tes. Nominal non-tunai otomatis sama dengan total.
 - 31 Des 2026: Tahap 4 ditulis, menunggu build dan tes. Tombol sambung printer di menu ⋮ dikerjakan di Tahap 6.
 - 31 Des 2026: Tahap 5 ditulis, menunggu build dan tes kamera di HP.
+- 31 Des 2026: Tahap 6 ditulis, menunggu build dan tes cetak. Logo belum ikut dicetak.
+- 31 Des 2026: Tahap 6b ditulis, menunggu build dan tes.
+- 31 Des 2026: Setting Printer dipindah dari layar kasir ke sidebar; halaman struk mendapat tombol cetak Bluetooth. Menunggu build dan tes.

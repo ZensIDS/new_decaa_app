@@ -9,6 +9,7 @@ export default defineConfig({
                 'resources/sass/app.scss',
                 'resources/js/site.js',
                 'resources/js/pos.js',
+                'resources/js/printer-page.js',
             ],
             refresh: true,
         }),

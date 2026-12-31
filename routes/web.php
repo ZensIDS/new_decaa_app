@@ -102,10 +102,12 @@ Route::middleware(['role:superadmin|manager|staff-manager|supervisor|kasir'])->g
     Route::get('/get-pembelian/{outlet_id}', [PembelianController::class, 'getPembelian']);
     Route::get('/pembelian-detail/{pembelian_id}/items', [PembelianController::class, 'getItems']);
 
+    Route::view('/printer', 'pengaturan.printer')->name('printer.index');
     Route::get('/kasir', [UserController::class, 'kasir'])->name('kasir.index');
     Route::get('/cashier-sessions/history', [CashierSessionController::class, 'history'])->name('cashier.history');
     Route::match(['get', 'post'], '/cashier/print/products', [CashierPrintController::class, 'products'])->name('cashier.print.products');
     Route::get('/cashier/print/vouchers', [CashierPrintController::class, 'vouchers'])->name('cashier.print.vouchers');
+    Route::get('/outlet/{outlet}/cashier/sales', [CashierSessionController::class, 'sales'])->name('cashier.sales');
     Route::post('/outlet/{outlet}/cashier/open', [CashierSessionController::class, 'open'])->name('cashier.open');
     Route::post('/cashier-sessions/{cashierSession}/change-shift', [CashierSessionController::class, 'changeShift'])->name('cashier.change-shift');
     Route::post('/cashier-sessions/{cashierSession}/drawer-entry', [CashierSessionController::class, 'entry'])->name('cashier.drawer-entry');

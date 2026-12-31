@@ -184,6 +184,12 @@
     <div class="no-print">
         <a href="{{ $backUrl }}">Kembali</a>
         <button type="button" class="primary" onclick="window.print(); return false;">Print {{ $paper }}mm</button>
+        <button type="button" id="bt-print" data-url="{{ route('penjualan.print', $penjualan) }}" data-paper="{{ $paper }}">Cetak ke Printer Bluetooth</button>
+        <div id="bt-connect" hidden>
+            <button type="button" data-connect="serial">Hubungkan printer (Classic) &amp; cetak</button>
+            <button type="button" data-connect="ble">Hubungkan printer (LE) &amp; cetak</button>
+        </div>
+        <p id="bt-message" role="status"></p>
         <div class="papers">
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '58']) }}" class="{{ $paper === '58' ? 'active' : '' }}">Kertas 58mm</a>
             <a href="{{ route('penjualan.print', [$penjualan, 'paper' => '80']) }}" class="{{ $paper === '80' ? 'active' : '' }}">Kertas 80mm</a>
@@ -195,6 +201,8 @@
             3. Matikan <b>Headers and footers</b>.
         </div>
     </div>
+
+    @vite('resources/js/printer-page.js')
 
     @if (request('auto'))
         <script>

@@ -69,6 +69,7 @@ const CartTable = ({
     cartTableRef,
     onFocusBarcode,
     extraActions,
+    notaPanel,
 }) => {
     const change = Math.max(0, parseIdNumber(paidAmount) - grandTotal);
     const selectedPaymentMethod = paymentMethods.find((method) => String(method.id) === String(paymentMethodId));
@@ -274,6 +275,7 @@ const CartTable = ({
                 onSyncPromotions={onSyncPromotions}
             />
             </div>
+            {notaPanel}
             <div className="pos-touch pos-methods">
                 {[{ id: "", name: "Tunai" }, ...paymentMethods.filter((method) => !/^(tunai|cash)$/i.test(method.name))].map((method) => (
                     <button

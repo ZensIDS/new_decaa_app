@@ -450,6 +450,15 @@ class PenjualanController extends Controller
     {
         $this->authorizeSale($penjualan);
 
+        // Kasir tidak bisa mengakses nota dari sesi yang sudah ditutup.
+        abort_if(
+            auth()->user()->role === 'kasir'
+                && $penjualan->cashier_session_id
+                && $penjualan->cashierSession?->status !== 'open',
+            403,
+            'Sesi kasir transaksi ini sudah ditutup.'
+        );
+
         return $this->notaView($penjualan);
     }
 

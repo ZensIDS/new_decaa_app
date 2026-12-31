@@ -25,6 +25,11 @@
             </li>
         @endif
 
+        {{-- Setting Printer: berlaku per perangkat, untuk semua role yang bisa membuka nota --}}
+        <li class="{{ request()->routeIs('printer.index') ? 'active' : '' }}">
+            <a href="{{ route('printer.index') }}"><i class="fa fa-print"></i><span>Setting Printer</span></a>
+        </li>
+
         @if ($me->canAccess('admin-gudang'))
         <li class="sidebar-divider"><span>PENGATURAN &amp; DATA UMUM</span></li>
         @endif

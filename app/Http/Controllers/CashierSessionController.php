@@ -15,6 +15,33 @@ use Spatie\Activitylog\Models\Activity;
 
 class CashierSessionController extends Controller
 {
+    /** Transaksi sesi kasir yang masih buka, untuk cetak ulang. */
+    public function sales(Request $request, Outlet $outlet)
+    {
+        $request->merge(['outlet_id' => $outlet->id]);
+        OutletAccess::id($request);
+
+        $session = CashierSession::query()
+            ->where('outlet_id', $outlet->id)
+            ->where('cashier_id', $request->user()->getAuthIdentifier())
+            ->where('status', 'open')
+            ->first();
+
+        if (! $session) {
+            return response()->json([]);
+        }
+
+        return response()->json($session->sales()->with('customer')->latest('id')->get()->map(fn ($sale) => [
+            'id' => $sale->id,
+            'code' => $sale->code,
+            'time' => $sale->created_at->format('H:i'),
+            'customer' => $sale->customer?->name ?? 'Umum',
+            'total' => (float) $sale->grand_total,
+            'nota_type' => $sale->nota_type,
+            'print' => route('penjualan.print', $sale->id),
+        ]));
+    }
+
     public function open(Request $request, Outlet $outlet)
     {
         $request->merge(['outlet_id' => $outlet->id]);
