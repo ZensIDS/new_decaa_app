@@ -9,6 +9,10 @@ import { parseIdNumber } from "../utils";
 import { calculateSale } from "../sale-tax";
 import { showNotaPreview } from "../nota-preview";
 import DiscountTaxPanel, { emptyAdjustment } from "./DiscountTaxPanel";
+import "../../css/pos-mobile.css";
+
+// Tablet mendatar: daftar produk tampil di kiri.
+const SPLIT_QUERY = "(pointer: coarse) and (orientation: landscape) and (min-width: 900px)";
 
 const ProductSearchModal = ({ open, inputRef, search, onSearch, products, productsLoading, onAddProduct, onClose }) => {
     useEffect(() => {
@@ -20,6 +24,7 @@ const ProductSearchModal = ({ open, inputRef, search, onSearch, products, produc
     return (
         <div
             role="dialog"
+            className="pos-search-dialog"
             aria-modal="true"
             onClick={onClose}
             style={{ position: "fixed", inset: 0, zIndex: 1040, background: "rgba(0,0,0,.45)", padding: "5vh 15px" }}
@@ -88,6 +93,19 @@ const Cart = () => {
     // supaya server tidak menerima 2 request POST /cart sekaligus untuk produk yang sama.
     const addQueueRef = useRef(Promise.resolve());
     const searchRef = useRef(null);
+    const [holdList, setHoldList] = useState(null);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [split, setSplit] = useState(() => window.matchMedia(SPLIT_QUERY).matches);
+    useEffect(() => {
+        const media = window.matchMedia(SPLIT_QUERY);
+        const update = () => setSplit(media.matches);
+        media.addEventListener("change", update);
+        return () => media.removeEventListener("change", update);
+    }, []);
+    // Di layar sentuh, fokus otomatis akan memunculkan keyboard terus-menerus.
+    const focusBarcode = () => {
+        if (!window.matchMedia("(pointer: coarse)").matches) barcodeRef.current?.focus();
+    };
     const voucherRef = useRef(null);
     const paidRef = useRef(null);
     const customerRef = useRef(null);
@@ -268,7 +286,7 @@ const Cart = () => {
         loadProducts("", true);
         loadCustomers();
         loadPaymentMethods();
-        const focusTimer = setTimeout(() => barcodeRef.current?.focus(), 100);
+        const focusTimer = setTimeout(() => focusBarcode(), 100);
         return () => {
             clearTimeout(focusTimer);
             window.clearTimeout(productSearchTimerRef.current);
@@ -296,7 +314,7 @@ const Cart = () => {
                     setBarcode("");
                     setErrorMessage("");
                     loadCart();
-                    barcodeRef.current?.focus();
+                    focusBarcode();
                 })
                 .catch((error) => setErrorMessage(error.response?.data?.message || "Produk tidak dapat ditambahkan."));
         }).catch(() => setErrorMessage("Barcode tidak ditemukan pada stok outlet."));
@@ -323,7 +341,7 @@ const Cart = () => {
         axios.post("/cart/destroy", { product_id: productId, outlet_id: outlet.id })
             .then(() => {
                 loadCart();
-                barcodeRef.current?.focus();
+                focusBarcode();
             });
     };
 
@@ -335,9 +353,18 @@ const Cart = () => {
             });
     };
 
-    const holdTransaction = () => {
+    const holdTransaction = async () => {
         if (!cart.length) return;
-        const name = window.prompt("Nama transaksi hold:");
+        const { value } = await Swal.fire({
+            title: "Hold transaksi",
+            input: "text",
+            inputPlaceholder: "Nama transaksi",
+            showCancelButton: true,
+            confirmButtonText: "Simpan",
+            cancelButtonText: "Batal",
+            inputValidator: (text) => (text.trim() ? undefined : "Nama wajib diisi."),
+        });
+        const name = value?.trim();
         if (!name) return;
         axios.post("/wishlist-pos", {
             cart,
@@ -349,37 +376,33 @@ const Cart = () => {
             setAppliedVouchers([]);
             setAdjustment(emptyAdjustment);
             setErrorMessage("");
-            barcodeRef.current?.focus();
+            focusBarcode();
         }).catch((error) => setErrorMessage(error.response?.data?.message || "Transaksi tidak dapat di-hold."));
     };
 
     const recallTransaction = () => {
         axios.get("/wishlist-pos/" + outlet.id, { headers: { Accept: "application/json" } })
             .then((response) => {
-                const holds = response.data || {};
-                const names = Object.keys(holds);
-                if (!names.length) {
+                const entries = Object.entries(response.data || {}).flatMap(([name, groups]) =>
+                    Object.keys(groups).map((customer) => ({ name, customer })));
+                if (!entries.length) {
                     setErrorMessage("Tidak ada transaksi hold.");
                     return;
                 }
-                const name = window.prompt("Pilih nama hold:\n" + names.join("\n"), names[0]);
-                if (!name || !holds[name]) return;
-                const customerGroups = holds[name];
-                const customerIds = Object.keys(customerGroups);
-                const customer = customerIds.length === 1
-                    ? customerIds[0]
-                    : window.prompt("ID customer (kosong untuk Customer Umum):", customerIds[0] || "");
-                axios.post("/wishlist/move-to-cart", {
-                    name,
-                    customer_id: customer || null,
-                    outlet_id: outlet.id,
-                }).then(() => {
-                    setCustomerId(customer || defaultCustomerIdRef.current);
-                    setAppliedVouchers([]);
-                    setAdjustment(emptyAdjustment);
-                    loadCart([]);
-                    barcodeRef.current?.focus();
-                });
+                setHoldList(entries);
+            })
+            .catch((error) => setErrorMessage(error.response?.data?.message || "Transaksi hold tidak dapat dimuat."));
+    };
+
+    const restoreHold = ({ name, customer }) => {
+        setHoldList(null);
+        axios.post("/wishlist/move-to-cart", { name, customer_id: customer || null, outlet_id: outlet.id })
+            .then(() => {
+                setCustomerId(customer || defaultCustomerIdRef.current);
+                setAppliedVouchers([]);
+                setAdjustment(emptyAdjustment);
+                loadCart([]);
+                focusBarcode();
             })
             .catch((error) => setErrorMessage(error.response?.data?.message || "Transaksi hold tidak dapat dimuat."));
     };
@@ -430,7 +453,7 @@ const Cart = () => {
         setSelectedCartProductId(null);
         setCompletedSale(null);
         setErrorMessage("");
-        barcodeRef.current?.focus();
+        focusBarcode();
     };
 
     const buildPayload = (paid) => {
@@ -525,7 +548,7 @@ const Cart = () => {
                 text: `Transaksi ${completedSale.code} berhasil disimpan. Pilih tindakan berikutnya.`,
                 showCancelButton: true,
                 confirmButtonText: "Cetak",
-                cancelButtonText: "Close",
+                cancelButtonText: "Transaksi Baru",
                 allowOutsideClick: false,
                 allowEscapeKey: false,
                 reverseButtons: true,
@@ -565,7 +588,7 @@ const Cart = () => {
     useEffect(() => {
         const shortcut = (event) => {
             const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
-            if (event.key === "F3") { event.preventDefault(); barcodeRef.current?.focus(); }
+            if (event.key === "F3") { event.preventDefault(); focusBarcode(); }
             if (event.key === "F2") {
                 event.preventDefault();
                 setProductModalOpen(true);
@@ -600,12 +623,60 @@ const Cart = () => {
             if (!typing && event.key === "Delete" && selectedCartProductId) deleteCartItem(selectedCartProductId);
             if (event.key === "Escape") {
                 setProductModalOpen(false);
-                barcodeRef.current?.focus();
+                setHoldList(null);
+                setMenuOpen(false);
+                focusBarcode();
             }
         };
         window.addEventListener("keydown", shortcut);
         return () => window.removeEventListener("keydown", shortcut);
     }, [cart, paidAmount, grandTotal, appliedVouchers, appliedPromotions, selectedCartProductId, paymentReference, paymentMethodId, isSubmitting, completedSale, search, adjustment, notaType, salesPerson, shippedVia]);
+
+    const notaControls = (
+        <div className="pos-nota-bar" style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", border: "1px solid #ddd", borderTop: 0, flexWrap: "wrap" }}>
+            <label htmlFor="pos-nota-type" style={{ margin: 0 }}>Jenis nota</label>
+            <select
+                id="pos-nota-type"
+                className="form-control input-sm"
+                style={{ width: 180 }}
+                value={notaType}
+                onChange={(event) => {
+                    setNotaType(event.target.value);
+                    window.localStorage.setItem("pos-nota-type", event.target.value);
+                }}
+            >
+                <option value="struk58">Struk 58mm</option>
+                <option value="struk80">Struk 80mm</option>
+                <option value="arjuna">INV A4 Arjuna</option>
+                <option value="decaa">INV A4 Decaa</option>
+            </select>
+            <button type="button" className="btn btn-default btn-sm" onClick={handlePreview} disabled={!cart.length}>
+                Preview Nota
+            </button>
+            {notaType === "arjuna" && (<>
+                <input
+                    type="text"
+                    className="form-control input-sm"
+                    style={{ width: 160 }}
+                    maxLength={100}
+                    placeholder="Sales Person"
+                    aria-label="Sales Person"
+                    value={salesPerson}
+                    onChange={(event) => setSalesPerson(event.target.value)}
+                />
+                <input
+                    type="text"
+                    className="form-control input-sm"
+                    style={{ width: 160 }}
+                    maxLength={100}
+                    placeholder="Shipped Via"
+                    aria-label="Shipped Via"
+                    value={shippedVia}
+                    onChange={(event) => setShippedVia(event.target.value)}
+                />
+            </>)}
+        </div>
+    );
 
     return (
         <div className="row pos-cashier-layout">
@@ -625,12 +696,56 @@ const Cart = () => {
                 }}
                 onClose={() => setProductModalOpen(false)}
             />
+            {split && (
+                <aside className="pos-products">
+                    <input
+                        type="search"
+                        className="form-control input-lg"
+                        placeholder="Cari nama, kode, atau barcode"
+                        value={search}
+                        onChange={(event) => { setSearch(event.target.value); loadProducts(event.target.value); }}
+                    />
+                    {productsLoading && <p className="text-muted text-center">Memuat produk...</p>}
+                    {!productsLoading && !products.length && <p className="text-muted text-center">Produk tidak ditemukan.</p>}
+                    {!productsLoading && <Gallery products={products} addProductToCart={addToCart} />}
+                </aside>
+            )}
+            {(holdList || menuOpen) && (
+                <div className="pos-dialog" role="dialog" aria-modal="true" onClick={() => { setHoldList(null); setMenuOpen(false); }}>
+                    <div onClick={(event) => event.stopPropagation()}>
+                        <h4>{holdList ? "Daftar Hold" : "Menu"}</h4>
+                        {holdList?.map((entry) => (
+                            <button type="button" key={`${entry.name}-${entry.customer}`} className="btn btn-default btn-block" onClick={() => restoreHold(entry)}>
+                                <b>{entry.name}</b><br />
+                                <small>{customers.find((item) => String(item.id) === String(entry.customer))?.name || "Customer Umum"}</small>
+                            </button>
+                        ))}
+                        {menuOpen && (
+                            <>
+                                <div onClick={(event) => { if (event.target.tagName === "BUTTON") setMenuOpen(false); }}>{notaControls}</div>
+                                <button
+                                    type="button"
+                                    className="btn btn-default btn-block"
+                                    onClick={() => {
+                                        const lastSale = window.localStorage.getItem("last-pos-sale");
+                                        if (lastSale) window.location.href = `/penjualan/${lastSale}/print`;
+                                    }}
+                                >
+                                    Cetak ulang transaksi terakhir
+                                </button>
+                            </>
+                        )}
+                        <button type="button" className="btn btn-link btn-block" onClick={() => { setHoldList(null); setMenuOpen(false); }}>Tutup</button>
+                    </div>
+                </div>
+            )}
             <div className="col-md-12 pos-cashier-column">
                 <Barcodes
                     barcode={barcode}
                     handleScanBarcode={handleScanBarcode}
                     handleOnChangeBarcode={(event) => setBarcode(event.target.value)}
                     inputRef={barcodeRef}
+                    onSearch={() => { setProductModalOpen(true); loadProducts(search, true); }}
                 />
                 <div className="pos-cashier-details">
                     <CartTable
@@ -651,49 +766,14 @@ const Cart = () => {
                                     ppnRate={taxConfig.ppnRate}
                                     pph22Min={taxConfig.pph22Min}
                                 />
-                                <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", border: "1px solid #ddd", borderTop: 0, flexWrap: "wrap" }}>
-                                    <label htmlFor="pos-nota-type" style={{ margin: 0 }}>Jenis nota</label>
-                                    <select
-                                        id="pos-nota-type"
-                                        className="form-control input-sm"
-                                        style={{ width: 180 }}
-                                        value={notaType}
-                                        onChange={(event) => {
-                                            setNotaType(event.target.value);
-                                            window.localStorage.setItem("pos-nota-type", event.target.value);
-                                        }}
-                                    >
-                                        <option value="struk58">Struk 58mm</option>
-                                        <option value="struk80">Struk 80mm</option>
-                                        <option value="arjuna">INV A4 Arjuna</option>
-                                        <option value="decaa">INV A4 Decaa</option>
-                                    </select>
-                                    <button type="button" className="btn btn-default btn-sm" onClick={handlePreview} disabled={!cart.length}>
-                                        Preview Nota
-                                    </button>
-                                    {notaType === "arjuna" && (<>
-                                        <input
-                                            type="text"
-                                            className="form-control input-sm"
-                                            style={{ width: 160 }}
-                                            maxLength={100}
-                                            placeholder="Sales Person"
-                                            aria-label="Sales Person"
-                                            value={salesPerson}
-                                            onChange={(event) => setSalesPerson(event.target.value)}
-                                        />
-                                        <input
-                                            type="text"
-                                            className="form-control input-sm"
-                                            style={{ width: 160 }}
-                                            maxLength={100}
-                                            placeholder="Shipped Via"
-                                            aria-label="Shipped Via"
-                                            value={shippedVia}
-                                            onChange={(event) => setShippedVia(event.target.value)}
-                                        />
-                                    </>)}
-                                </div>
+                                {notaControls}
+                            </>
+                        )}
+                        extraActions={(
+                            <>
+                                <button type="button" className="btn btn-default" onClick={holdTransaction} disabled={!cart.length}>Hold</button>
+                                <button type="button" className="btn btn-default" onClick={recallTransaction}>Daftar Hold</button>
+                                <button type="button" className="btn btn-default" onClick={() => setMenuOpen(true)} aria-label="Menu lainnya">&#8942;</button>
                             </>
                         )}
                         customers={customers}
@@ -749,7 +829,7 @@ const Cart = () => {
                         setSelectedCartProductId={setSelectedCartProductId}
                         cartTableRef={cartTableRef}
                         onSyncPromotions={syncPromotions}
-                        onFocusBarcode={() => barcodeRef.current?.focus()}
+                        onFocusBarcode={() => focusBarcode()}
                     />
                 </div>
             </div>

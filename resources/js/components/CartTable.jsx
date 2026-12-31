@@ -68,6 +68,7 @@ const CartTable = ({
     setSelectedCartProductId,
     cartTableRef,
     onFocusBarcode,
+    extraActions,
 }) => {
     const change = Math.max(0, parseIdNumber(paidAmount) - grandTotal);
     const selectedPaymentMethod = paymentMethods.find((method) => String(method.id) === String(paymentMethodId));
@@ -86,6 +87,29 @@ const CartTable = ({
     const newCustomerNameRef = useRef(null);
     const [paymentModalOpen, setPaymentModalOpen] = useState(false);
     const referenceInputRef = useRef(null);
+
+    const [payOpen, setPayOpen] = useState(false);
+    useEffect(() => { if (!cart.length) setPayOpen(false); }, [cart.length]);
+
+    const [extrasOpen, setExtrasOpen] = useState(false);
+    const isCoarse = window.matchMedia("(pointer: coarse)").matches;
+    const totalDue = Math.ceil(grandTotal);
+    // Non-tunai selalu dibayar pas.
+    useEffect(() => {
+        if (requiresPaymentReference) setPaidAmount(formatIdNumber(totalDue));
+    }, [requiresPaymentReference, paymentMethodId, totalDue]);
+    const quickAmounts = [...new Set([10000, 50000, 100000].map((step) => Math.ceil(totalDue / step) * step))]
+        .filter((amount) => amount > totalDue);
+    const pressKey = (key) => {
+        const digits = paidAmount.replace(/\D/g, "");
+        const next = key === "del" ? digits.slice(0, -1) : (digits + key).slice(0, 12);
+        setPaidAmount(Number(next) ? formatIdNumber(next) : "");
+    };
+    const chooseMethod = (id) => {
+        setPaymentMethodId(id);
+        setPaymentReference("");
+        setPaidAmount("");
+    };
 
     const resetNewCustomer = () => {
         setNewCustomerMode(false);
@@ -161,6 +185,7 @@ const CartTable = ({
             setCustomerModalOpen(false);
             setNewCustomerMode(false);
             setPaymentModalOpen(false);
+            setPayOpen(false);
         };
         window.addEventListener("keydown", closeOnEscape);
 
@@ -169,7 +194,7 @@ const CartTable = ({
 
     return (
         <>
-            <div className="table-responsive text-nowrap" style={{ minHeight: "40vh", maxHeight: "calc(100vh - 420px)", overflowY: "auto", border: "1px solid #ddd" }}>
+            <div className="table-responsive text-nowrap pos-cart" style={{ minHeight: "40vh", maxHeight: "calc(100vh - 420px)", overflowY: "auto", border: "1px solid #ddd" }}>
                 <table className="table table-sm table-bordered">
                     <thead style={{ position: "sticky", top: 0, zIndex: 1, background: "#fff" }}>
                         <tr>
@@ -220,6 +245,18 @@ const CartTable = ({
                     {formatRupiah(grandTotal)}
                 </div>
             </div>
+            <div className={`pos-pay-sheet${payOpen ? " is-open" : ""}`}>
+            <div className="pos-touch pos-sheet-head">
+                <button type="button" className="btn btn-default" onClick={() => setPayOpen(false)}>&larr; Kembali</button>
+                <b>Total {formatRupiah(grandTotal)}</b>
+            </div>
+            <div className="pos-touch pos-pickers">
+                <button type="button" className="btn btn-default" onClick={() => setCustomerModalOpen(true)}>Customer: <b>{customerLabel}</b></button>
+                <button type="button" className="btn btn-default" onClick={() => setExtrasOpen((open) => !open)} aria-expanded={extrasOpen}>
+                    Voucher, promo, diskon &amp; pajak {extrasOpen ? "\u25B2" : "\u25BC"}
+                </button>
+            </div>
+            <div className={`pos-extras${extrasOpen ? " is-open" : ""}`}>
             {discountTaxPanel}
             <Vouchers
                 appliedVouchers={appliedVouchers}
@@ -236,6 +273,25 @@ const CartTable = ({
                 voucherBreakdown={voucherBreakdown}
                 onSyncPromotions={onSyncPromotions}
             />
+            </div>
+            <div className="pos-touch pos-methods">
+                {[{ id: "", name: "Tunai" }, ...paymentMethods.filter((method) => !/^(tunai|cash)$/i.test(method.name))].map((method) => (
+                    <button
+                        type="button"
+                        key={method.id || "cash"}
+                        className={`btn ${String(paymentMethodId) === String(method.id) ? "btn-primary" : "btn-default"}`}
+                        onClick={() => chooseMethod(method.id)}
+                    >
+                        {method.name}
+                    </button>
+                ))}
+            </div>
+            {requiresPaymentReference && (
+                <div className="pos-touch pos-reference">
+                    <label htmlFor="pos-reference-input">Nomor Referensi *</label>
+                    <input id="pos-reference-input" className="form-control input-lg" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} />
+                </div>
+            )}
             <div className="row">
                 <div className="col-md-12">
                     <p className="text-muted" style={{ margin: "8px 0 0" }}>
@@ -249,7 +305,8 @@ const CartTable = ({
                         <input
                             ref={paidInputRef}
                             type="text"
-                            inputMode="numeric"
+                            inputMode={isCoarse ? "none" : "numeric"}
+                            readOnly={isCoarse || requiresPaymentReference}
                             autoComplete="off"
                             className="form-control"
                             style={{ height: "40px", fontSize: "16px" }}
@@ -270,11 +327,28 @@ const CartTable = ({
                     </div>
                 </div>
             </div>
+            {!requiresPaymentReference && (
+                <div className="pos-touch pos-keypad">
+                    <div className="pos-quick">
+                        <button type="button" className="btn btn-info" onClick={() => setPaidAmount(formatIdNumber(totalDue))}>Uang pas</button>
+                        {quickAmounts.map((amount) => (
+                            <button type="button" key={amount} className="btn btn-default" onClick={() => setPaidAmount(formatIdNumber(amount))}>{formatIdNumber(amount)}</button>
+                        ))}
+                    </div>
+                    <div className="pos-keys">
+                        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "del"].map((key) => (
+                            <button type="button" key={key} className="btn btn-default" onClick={() => pressKey(key)} aria-label={key === "del" ? "Hapus angka" : key}>
+                                {key === "del" ? "\u232B" : key}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
             <p className="text-muted small" style={{ marginTop: 10, marginBottom: 0 }}>
                 <i className="fa fa-keyboard-o"></i> F2 Cari produk &nbsp;|&nbsp; F3 Scan &nbsp;|&nbsp; F4 Customer &nbsp;|&nbsp; F5 Item &nbsp;|&nbsp; F6 Promo &nbsp;|&nbsp; F7 Pembayaran &nbsp;|&nbsp; F8 Voucher &nbsp;|&nbsp; F9 Uang &nbsp;|&nbsp; F10 Proses &nbsp;|&nbsp; Delete hapus baris terpilih
             </p>
             {errorMessage && <div className="alert alert-danger" style={{ marginTop: 8 }}>{errorMessage}</div>}
-            <div className="row" style={{ marginTop: 10 }}>
+            <div className="row pos-actions" style={{ marginTop: 10 }}>
                 <div className="col-sm-6">
                     <button type="button" className="btn btn-danger btn-block" onClick={handleEmptyCart} disabled={!cart.length}>Kosongkan</button>
                 </div>
@@ -283,6 +357,15 @@ const CartTable = ({
                     {isSubmitting ? "Processing..." : "Process (F10)"}
                 </button>
                 </div>
+            </div>
+            </div>
+            <div className="pos-touch pos-paybar">
+                {!payOpen && errorMessage && <div className="alert alert-danger">{errorMessage}</div>}
+                {extraActions}
+                <button type="button" className="btn btn-danger" onClick={handleEmptyCart} disabled={!cart.length}>Kosongkan</button>
+                <button type="button" className="btn btn-success" onClick={() => setPayOpen(true)} disabled={!cart.length}>
+                    BAYAR &bull; {formatRupiah(grandTotal)}
+                </button>
             </div>
             {customerModalOpen && (
                 <div style={modalStyle} role="dialog" aria-modal="true" onClick={closeCustomerModal}>

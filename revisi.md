@@ -1,123 +1,71 @@
-# To-Do List Revisi Hak Akses
+# To-Do: Kasir untuk HP dan Tablet
 
-Disusun 31 Desember 2026 · Status: bagian 2 sampai 8 sudah ditulis, belum diuji. Sisa: pembersihan role lama (bagian 2), persiapan, pengujian, dan go-live
-
-## Catatan kerja
+## Aturan Kerja
 
 - **Selalu perbarui to-do list ini** setiap ada tahap yang dikerjakan atau keputusan yang berubah.
 - Kirim hanya file yang dibutuhkan, satu per satu. Jangan dalam bentuk zip.
 - Jangan tempel isi file di chat.
 - Selalu infokan path setiap file yang dikirim (folder dan nama file).
 - Kerjakan bertahap.
-- Tanda centang berarti kodenya sudah ditulis. Pengujian dicatat di bagian 9.
 
-## Keputusan yang dipakai
+## Keputusan
 
-| Role | Akses | Divisi | Hapus data |
-|---|---|---|---|
-| Superadmin | Semua, termasuk Nota Fiktif, Saldo Customer, dan persetujuan hapus | Semua | Langsung |
-| Manager | Seperti Superadmin, tanpa Saldo Customer dan persetujuan hapus | Semua | Minta persetujuan |
-| Staff Manager | Seperti Manager, tanpa Nota Fiktif | 1 atau lebih | Minta persetujuan |
-| Supervisor | Seperti Staff Manager, data bulan berjalan saja; penjualan dan piutang hanya lihat | 1 atau lebih | Minta persetujuan |
-| Cashier | Tampilan kasir seperti sekarang | Tepat 1 | Seperti sekarang |
+- Pembayaran, customer, metode bayar, voucher, promo, diskon, dan pajak ada di satu popup Bayar yang bisa di-scroll.
+- Semua aksi punya tombol sentuh di layar. Shortcut F2–F10 tetap ada untuk laptop.
+- Scan barcode hanya memakai kamera.
+- Printer: thermal Bluetooth, tanpa aplikasi pihak ketiga, memakai Web Serial di Chrome Android dengan HTTPS.
+- Jenis nota diatur di menu ⋮.
 
-- Batas divisi berlaku di data penjualan dulu. Stok, pembelian, dan gudang belum dipisah per divisi.
-- Akun customer tetap ada. Akun lama lainnya dihapus dan dibuat baru.
-- Piutang yang belum lunas tetap terlihat oleh Supervisor, dari bulan mana pun.
+## Dikonfirmasi
 
-## Sudah dikonfirmasi
+- Perangkat hanya Android.
+- "Tombol fisik" berarti tombol sentuh di layar.
+- Kertas 58mm dan 80mm, dipilih per perangkat.
+- Printer: Blueprint dan beberapa merek China lain.
 
-Dijawab pada 31 Desember 2026.
+## Belum Diketahui
 
-- [x] Staff Manager dan Supervisor terikat **1 outlet**, dengan 1 atau lebih divisi di outlet itu.
-- [x] Menu tanpa divisi (stok, pembelian, gudang) tetap terlihat oleh Staff Manager dan Supervisor.
-- [x] Tiap role hanya bisa membuat dan mengubah akun role di bawahnya. Penetapan divisi tetap oleh Superadmin.
-- [x] Persetujuan PO dan pengaturan pajak hanya untuk Superadmin dan Manager.
+- Cara koneksi yang dipakai tiap printer (Classic atau LE). Sementara kasir mendukung keduanya.
 
-## 1. Persiapan
+## Tahapan
 
-- [ ] Backup database dan kode.
-- [ ] Siapkan server uji, terpisah dari server utama.
-- [ ] Pastikan minimal satu akun Superadmin tetap aktif.
+### Tahap 1: Tes printer
+- [x] Buat halaman tes dengan tombol Hubungkan Printer dan Tes Cetak
+- [x] Coba di HP lewat Chrome (HTTPS) dengan printer asli
 
-## 2. Dasar role
+### Tahap 2: Layout kasir HP dan tablet
+- [x] Layar utama: pencarian, keranjang, tombol qty, tombol Bayar
+- [x] Tablet mendatar dibagi dua kolom
+- [x] Shortcut F2–F10 tetap jalan
 
-- [x] Ubah daftar role menjadi superadmin, manager, staff-manager, supervisor, kasir, customer.
-- [ ] Hapus role admin, admin-gudang, owner, dan staff-outlet dari kode. Hak aksesnya sudah dicabut; sisa pengecekan lama dan seeder belum dibersihkan.
-- [x] Sesuaikan hak akses di route, sidebar, dashboard, dan katalog laporan.
-- [x] Pindahkan tugas gudang ke Superadmin, Manager, Staff Manager, dan Supervisor.
+### Tahap 3: Popup Bayar
+- [x] Pilih atau tambah customer
+- [x] Voucher, promo, diskon, dan pajak
+- [x] Tombol metode bayar dan nomor referensi
+- [x] Keypad nominal, uang cepat, dan kembalian
+- [x] Proses, lalu pilih Cetak atau Transaksi Baru
 
-## 3. Kelola user
+### Tahap 4: Fitur pendukung
+- [x] Hold dan daftar hold yang tinggal diketuk
+- [x] Menu ⋮: jenis nota, printer, preview
 
-- [x] Sesuaikan form tambah dan ubah user dengan role baru.
-- [x] Wajibkan outlet dan divisi untuk Staff Manager, Supervisor, dan Cashier. Akun yang dibuat selain Superadmin terkunci sampai diberi divisi.
-- [x] Tolak Cashier dengan lebih dari 1 divisi.
-- [x] User tanpa divisi aktif tidak boleh melihat data penjualan apa pun.
+### Tahap 5: Scan kamera
+- [ ] Scan beruntun dengan bunyi "bip"
+- [ ] Cegah barang terhitung dobel
 
-## 4. Persetujuan hapus
+### Tahap 6: Cetak struk asli
+- [ ] Struk ESC/POS untuk 58mm dan 80mm
+- [ ] Sambungkan ke tombol Cetak, termasuk cetak ulang transaksi terakhir
 
-- [x] Berlakukan permintaan hapus untuk Manager, Staff Manager, dan Supervisor.
-- [x] Tambahkan Nota Fiktif ke alur persetujuan hapus.
-- [x] Pastikan hanya Superadmin yang bisa menyetujui atau menolak.
+### Tahap 7: Uji coba
+- [ ] Tes tunai, non-tunai, voucher, dan hold di HP serta tablet
+- [ ] Pastikan tampilan laptop tidak rusak
 
-## 5. Menu khusus
+## Catatan Progres
 
-- [x] Buka Nota Fiktif untuk Manager.
-- [x] Pertahankan Saldo Customer hanya untuk Superadmin.
-
-## 6. Batas divisi
-
-- [x] Terapkan di daftar penjualan, detail nota, dan cetak ulang.
-- [x] Terapkan di piutang, retur penjualan, dan rafaksi.
-- [x] Terapkan di dashboard, rekap, laporan, export, dan preview.
-- [x] Tolak akses lewat link langsung ke data divisi lain.
-- [x] Batasi juga halaman customer, riwayat kasir, penjualan marketplace, export per supplier, dan permintaan hapus nota.
-
-Catatan:
-
-- Riwayat kasir untuk user ber-divisi (termasuk Cashier): hanya sesi sendiri atau kasir divisinya. Sesi yang memuat nota divisi lain atau tanpa divisi disembunyikan.
-- Laporan Laba Rugi tetap tertutup untuk user ber-divisi.
-- Laporan stok minimal memakai penjualan seluruh outlet, karena stok belum dipisah per divisi.
-
-## 7. Batas bulan berjalan (Supervisor)
-
-- [x] Kunci filter tanggal di dashboard, rekap, dan laporan ke bulan berjalan.
-- [x] Paksa batas yang sama di server, termasuk export dan link langsung.
-- [x] Hilangkan perbandingan dengan bulan sebelumnya di dashboard.
-- [x] Tetap tampilkan piutang lama yang belum lunas.
-- [x] Terapkan juga di riwayat belanja customer, riwayat kasir, dan penjualan marketplace.
-
-Catatan:
-
-- Supervisor tidak memproses retur penjualan (hanya melihat, lihat bagian 7B).
-- Nota lama yang dilunasi oleh role lain tidak lagi terlihat oleh Supervisor.
-- Belum dibatasi: kartu stok, daftar dan dokumen gudang/pembelian, dan blok gudang di dashboard. Laporan stok minimal tetap memakai rata-rata 3 bulan sebelumnya.
-- Export pembelian dan penjualan per supplier sekarang menghitung tanggal akhir secara penuh (berlaku untuk semua role).
-
-## 7B. Supervisor hanya melihat
-
-- [x] Hilangkan tombol buat penjualan, retur/ganti barang, ganti jenis nota, dan bayar piutang.
-- [x] Tolak aksi yang sama di server, termasuk kasir POS.
-- [x] Rapikan kartu dan filter tanggal di dashboard.
-- [ ] Uji: tombol tidak tampil dan link langsung ditolak.
-
-## 8. Cashier
-
-- [x] Pilih divisi otomatis dan tidak bisa diganti.
-- [x] Pertahankan tampilan kasir dan batas data hari ini.
-
-## 9. Pengujian
-
-- [ ] Login tiap role, cek menu yang tampil dan yang harus tertutup.
-- [ ] Coba buka link terlarang secara langsung.
-- [ ] Uji Supervisor pada pergantian bulan.
-- [ ] Uji Supervisor lewat link langsung: nota lama lunas tertutup, piutang lama terbuka, export bertanggal lama tetap berisi bulan berjalan.
-- [ ] Uji permintaan hapus sampai disetujui dan ditolak.
-- [ ] Uji transaksi kasir sampai cetak nota.
-- [ ] Uji batas divisi: daftar customer, riwayat kasir, export per supplier, dan link nota divisi lain.
-
-## 10. Go-live
-
-- [ ] Hapus akun lama selain Superadmin dan customer.
-- [ ] Buat akun baru beserta outlet dan divisinya.
-- [ ] Pasang di server utama dan cek ulang login tiap role.
+- 31 Des 2026: To-do list dibuat. Belum ada kode yang diubah.
+- 31 Des 2026: Halaman `public/tes-printer.html` dibuat, menunggu hasil tes di HP.
+- 31 Des 2026: Tahap 1 selesai, tes cetak berhasil dengan printer asli.
+- 31 Des 2026: Tahap 2 ditulis, menunggu build dan tes di HP serta tablet. Popup Bayar versi dasar sudah berfungsi (dirapikan di Tahap 3). Hold di layar sentuh menyusul di Tahap 4.
+- 31 Des 2026: Tahap 3 ditulis, menunggu build dan tes. Nominal non-tunai otomatis sama dengan total.
+- 31 Des 2026: Tahap 4 ditulis, menunggu build dan tes. Tombol sambung printer di menu ⋮ dikerjakan di Tahap 6.

@@ -1,6 +1,6 @@
 import React from "react";
 
-const Barcodes = ({ barcode, handleScanBarcode, handleOnChangeBarcode, inputRef }) => {
+const Barcodes = ({ barcode, handleScanBarcode, handleOnChangeBarcode, inputRef, onSearch }) => {
     return (
         <form className="mb-1" onSubmit={handleScanBarcode}>
             <label htmlFor="pos-barcode-input">Scan Barcode <small>(F3)</small></label>
@@ -15,7 +15,10 @@ const Barcodes = ({ barcode, handleScanBarcode, handleOnChangeBarcode, inputRef 
                 value={barcode}
                 onChange={handleOnChangeBarcode}
             />
-            <p className="text-muted small" style={{ marginTop: 4, marginBottom: 8 }}>
+            <button type="button" className="btn btn-default btn-block pos-touch pos-search-button" onClick={onSearch}>
+                <i className="fa fa-search"></i> Cari Produk
+            </button>
+            <p className="text-muted small pos-hint" style={{ marginTop: 4, marginBottom: 8 }}>
                 F3 fokus ke barcode · Enter tambah produk
             </p>
         </form>
